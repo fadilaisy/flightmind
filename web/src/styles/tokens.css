@@ -422,6 +422,10 @@ tr.sel td { background: var(--primary-soft); }
 .datefield { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
 .datefield input { border: 1px solid var(--line-ui); border-radius: 6px; padding: 5px 8px; background: #fff; }
 .rowbtns { display: flex; gap: 12px; }
+.samplebox { display: flex; flex-direction: column; gap: 6px; margin-top: -16px; }
+.samplerow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.samplebox .dropnote { margin: 0; }
+a.fbtn { text-decoration: none; }
 .loadbox .statebox { text-align: left; min-height: 260px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .loadbox .statebox .fbtn { align-self: flex-start; margin-top: 8px; }
 /* Recording picker (header panel). */

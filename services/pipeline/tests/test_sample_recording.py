@@ -8,6 +8,7 @@ test_cross_decoder.py. The structure test needs nothing extra.
 """
 
 import importlib.util
+import re
 import struct
 import sys
 from datetime import UTC, datetime, timedelta
@@ -81,6 +82,15 @@ def test_sample_is_a_small_one_stream_recording() -> None:
     assert len(streams) == 1
     ((src, _, dst, _),) = streams
     assert src[0] == dst[0] == 10  # private addresses
+
+
+def test_web_knows_the_size_of_the_committed_sample() -> None:
+    """web/src/domain/sample.ts shows this size on the download link."""
+    source = (ROOT / "web" / "src" / "domain" / "sample.ts").read_text(encoding="utf-8")
+    match = re.search(r"SAMPLE_BYTES\s*=\s*([\d_]+)", source)
+    assert match is not None
+    assert int(match.group(1).replace("_", "")) == SAMPLE.stat().st_size
+    assert f'SAMPLE_FILENAME = "{SAMPLE.name}"' in source
 
 
 def test_regenerating_gives_the_committed_bytes() -> None:

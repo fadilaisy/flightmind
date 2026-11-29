@@ -19,7 +19,7 @@
   - Check: button and link render in the choose phase; click starts the same upload as a dropped file; fetch failure shows the failed state; `npx vitest run` and `npm run build` pass and `web/dist/samples/` has the file.
   - Reqs: R5, R6, R7, R8
 
-- [ ] 4. Docs
+- [x] 4. Docs
   - Files: `README.md`
   - Check: "Try it without your own file" note.
   - Reqs: R1, R5

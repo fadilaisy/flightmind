@@ -153,6 +153,14 @@ $env:VITE_API_BASE="https://flightmind-roan.vercel.app"; npm run dev
 ```
 
 With `VITE_API_BASE` empty, the app uses the local mock and labels the numbers "sample data".
+## Try it without your own file
+
+On the Load page, press **Try a sample recording**. The app fetches `web/public/samples/flightmind-sample-cat021.pcap` and sends it through the same upload, scan and processing as a file you drop. Pick the one CAT021 stream when asked, and the run finds one go-around (DEMO103), one holding pattern (DEMO102) and one 7700 emergency squawk (DEMO104).
+
+The link under the button, "Download the sample", saves the same file so you can drop it by hand.
+
+The sample is synthetic: eleven made-up flights near Jakarta Soekarno-Hatta, about 15 minutes, 750 kB, generated for this demo by `scripts/make_sample_recording.py` (CC0). See `web/public/samples/README.md`.
+
 ## Setup
 
 _To be written once `infra/` exists._

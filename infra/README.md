@@ -189,7 +189,7 @@ What it does, in order:
    - the compose DSN;
    - `FLIGHTMIND_WEB_DIST=web\dist`;
    - `FLIGHTMIND_UPLOAD_DIR`: `-UploadDir`, else `FLIGHTMIND_UPLOAD_DIR`, else
-     `%LOCALAPPDATA%lightmind\uploads`. That is outside the repo, so OneDrive does not sync or lock
+     `%LOCALAPPDATA%\flightmind\uploads`. That is outside the repo, so OneDrive does not sync or lock
      the uploads when the repo is in OneDrive;
    - the decoder variables.
 

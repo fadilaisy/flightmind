@@ -125,7 +125,7 @@ Libraries that do real work in the web app:
 
 | Library | Used for |
 | --- | --- |
-| [MapLibre GL JS](https://maplibre.org/) | Map view. Basemap tiles are OpenStreetMap raster tiles (`tile.openstreetmap.org`); the map shows "WGS-84 · basemap © OpenStreetMap contributors". |
+| [MapLibre GL JS](https://maplibre.org/) | Map view. Basemap tiles are OpenStreetMap raster tiles (`tile.openstreetmap.org`); the map shows "WGS-84 Â· basemap Â© OpenStreetMap contributors". |
 | [three.js](https://threejs.org/) | 3D trajectory view (WebGL, orbit controls, fat lines). |
 | [uPlot](https://github.com/leeoniya/uPlot) | Altitude, ground speed and vertical-rate charts. |
 | [React](https://react.dev/) 19 | UI. |
@@ -153,6 +153,14 @@ $env:VITE_API_BASE="https://flightmind-roan.vercel.app"; npm run dev
 ```
 
 With `VITE_API_BASE` empty, the app uses the local mock and labels the numbers "sample data".
+## Try it without your own file
+
+On the Load page, press **Try a sample recording**. The app fetches `web/public/samples/flightmind-sample-cat021.pcap` and sends it through the same upload, scan and processing as a file you drop. Pick the one CAT021 stream when asked, and the run finds one go-around (DEMO103), one holding pattern (DEMO102) and one 7700 emergency squawk (DEMO104).
+
+The link under the button, "Download the sample", saves the same file so you can drop it by hand.
+
+The sample is synthetic: eleven made-up flights near Jakarta Soekarno-Hatta, about 15 minutes, 750 kB, generated for this demo by `scripts/make_sample_recording.py` (CC0). See `web/public/samples/README.md`.
+
 ## Run the full app with upload
 
 **The public site, https://flightmind.vercel.app, shows sample data.** It runs the mock API, and
@@ -186,7 +194,7 @@ and the tunnel. Options:
 - `-NoTunnel` serves only `http://localhost:8000`.
 - `-SkipBuild` reuses the last web build.
 - `-DbPort 55432` moves the database when another Postgres uses port 5432.
-- `-UploadDir <folder>` stores uploads there. The default is `%LOCALAPPDATA%lightmind\uploads`,
+- `-UploadDir <folder>` stores uploads there. The default is `%LOCALAPPDATA%\flightmind\uploads`,
   outside the repo, so OneDrive does not sync them. Pick a drive with room for the recordings.
 - `-DefaultRecording <id>` pins the recording the app opens first. Use it for a demo: without
   it, the app opens the recording uploaded last, so any upload changes what everyone sees.
@@ -198,6 +206,10 @@ Details and measured times are in
 
 _To be written once `infra/` exists._
 
-## License
+## Data and licences
+
+- **Code:** [MIT] licence, see `LICENSE`.
+- **Sample recording:** `adsb_5minute.pcap` (5 minutes, 86,660 packets of ASTERIX CAT021) was provided by an aviation advisor for this project and is used with permission. [It is not redistributed in this repo / It may be shared for demo use only.]
+- **Third-party tools:** the asterix decoder and `aviconv-asterix` (a dev-time cross-check of our decoder, and the encoder that `scripts/make_sample_recording.py` uses to write the shipped sample file) keep their own licences.
 
 See [LICENSE](LICENSE).

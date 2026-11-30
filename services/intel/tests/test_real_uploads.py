@@ -283,6 +283,9 @@ def test_restart_fails_mid_processing_and_drops_stale_uploads(env):
 
 
 def test_worker_thread_takes_an_upload_to_ready(env, monkeypatch):
+    # The stand-in's importorskip runs on the worker thread, where a skip only marks the upload
+    # failed. Check here, on the test's own thread, so a missing pipeline skips the test.
+    pytest.importorskip("flightmind_pipeline")
     client, uploads = env["client"], env["uploads"]
     monkeypatch.setenv("FLIGHTMIND_UPLOAD_WORKER", "on")
     try:

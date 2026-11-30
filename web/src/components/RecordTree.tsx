@@ -16,7 +16,6 @@ export interface TreeNode {
 export function buildRecordTree(record: RawRecord): TreeNode {
   const items = recordItems(record);
   const detail = (it: RecordItem): TreeNode[] => [
-    { id: `${it.path}:raw`, label: `Raw: ${STR.notInApi}`, children: [] },
     ...(it.lsb ? [{ id: `${it.path}:lsb`, label: `LSB ${it.lsb}`, children: [] }] : []),
     ...(it.datum ? [{ id: `${it.path}:datum`, label: `Datum ${it.datum}`, children: [] }] : []),
   ];

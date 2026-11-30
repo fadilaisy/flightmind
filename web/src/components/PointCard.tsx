@@ -22,21 +22,19 @@ export function PointCard({ points, scrubTs, onOpenRecord }: Props) {
   const d = derive(points);
   const speed = d.speedKt[i];
   const rate = d.verticalRateFpm[i];
-  const none = "\u2014";
-  const na = STR.notInApi;
-
-  const rows: { label: string; value: string; kind?: "na" | "mono"; title?: string }[] = p
+  type Row = { label: string; value: string | null; title?: string };
+  const all: Row[] = p
     ? [
         { label: STR.timeOfApplicability, value: clockZ(p.ts), title: STR.timeItem },
         { label: STR.latitude, value: signedDeg(p.lat) },
         { label: STR.longitude, value: signedDeg(p.lon) },
-        { label: `${STR.chartAltitudeLabel} (${altitudeDatum()})`, value: p.alt_ft == null ? "not reported" : `${thousands(p.alt_ft)} ft` },
-        { label: STR.pressureAlt, value: na, kind: "na" },
-        { label: STR.groundSpeedComputed, value: speed == null ? none : `${thousands(speed)} kt` },
-        { label: STR.verticalRateComputed, value: rate == null ? none : `${signedInt(rate)} ft/min` },
-        { label: STR.mode3a, value: na, kind: "na" },
+        { label: `${STR.chartAltitudeLabel} (${altitudeDatum()})`, value: p.alt_ft == null ? null : `${thousands(p.alt_ft)} ft` },
+        { label: STR.groundSpeedComputed, value: speed == null ? null : `${thousands(speed)} kt` },
+        { label: STR.verticalRateComputed, value: rate == null ? null : `${signedInt(rate)} ft/min` },
       ]
     : [];
+  // A row whose value is not in the data is left out, not shown with a placeholder.
+  const rows = all.filter((r): r is Row & { value: string } => r.value != null);
 
   return (
     <section className="rcard point" aria-label={STR.selectedPoint}>
@@ -48,7 +46,7 @@ export function PointCard({ points, scrubTs, onOpenRecord }: Props) {
         {rows.map((r) => (
           <div className="pkv" key={r.label}>
             <dt>{r.label}</dt>
-            <dd className={r.kind === "na" ? "na" : undefined} title={r.title}>
+            <dd title={r.title}>
               {r.value}
             </dd>
           </div>

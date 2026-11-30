@@ -169,6 +169,7 @@ _To be written once `infra/` exists._
 
 - **Code:** [MIT] licence, see `LICENSE`.
 - **Sample recording:** `adsb_5minute.pcap` (5 minutes, 86,660 packets of ASTERIX CAT021) was provided by an aviation advisor for this project and is used with permission. [It is not redistributed in this repo / It may be shared for demo use only.]
+- **ASTERIX decoder (Croatia Control, `CroatiaControlLtd/asterix`):** the command-line decoder that turns CAT021 into JSON. Licence: GNU GPL, version 3 or later (the repository's `COPYING` is GPLv3 and the source headers say 'version 3 ... or (at your option) any later version'; the repository also carries a GPLv2 `LICENSE` file). It is built from source, pinned to release `v2.8.10`, by `services/pipeline/scripts/build_asterix.sh` (linux) or run as `asterix.exe` through Cygwin (Windows). FlightMind runs it as a separate program and does not link it into its code. Anyone who ships the built binary must also offer its source and the GPL text; the script copies `COPYING` next to the binary.
 - **Third-party tools:** the asterix decoder and `aviconv-asterix` (a dev-time cross-check of our decoder, and the encoder that `scripts/make_sample_recording.py` uses to write the shipped sample file) keep their own licences.
 
 See [LICENSE](LICENSE).

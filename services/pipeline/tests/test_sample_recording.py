@@ -4,10 +4,11 @@ It must match its generator byte for byte, read like a real one-stream recording
 detectors fire exactly once each, on the aircraft the script intends.
 
 The regeneration and detector tests skip when aviconv-asterix is not installed, as in
-test_cross_decoder.py. The structure test needs nothing extra.
+test_cross_decoder.py, but fail when the CI environment variable is set. The structure test needs nothing extra.
 """
 
 import importlib.util
+import os
 import re
 import struct
 import sys
@@ -21,6 +22,17 @@ from flightmind_pipeline.detect_squawk import detect_squawk
 from flightmind_pipeline.pcap_source import walk_pcap
 from flightmind_pipeline.points import Point
 from flightmind_pipeline.tracks import split_tracks
+
+
+def _require_aviconv():
+    """Import aviconv_asterix; skip locally if missing, fail when CI is set."""
+    if os.environ.get("CI"):
+        try:
+            return importlib.import_module("aviconv_asterix")
+        except ImportError:
+            pytest.fail("aviconv_asterix is missing and CI is set; install the pipeline dev extras")
+    return pytest.importorskip("aviconv_asterix")
+
 
 ROOT = Path(__file__).resolve().parents[3]
 SAMPLE = ROOT / "web" / "public" / "samples" / "flightmind-sample-cat021.pcap"
@@ -94,7 +106,7 @@ def test_web_knows_the_size_of_the_committed_sample() -> None:
 
 
 def test_regenerating_gives_the_committed_bytes() -> None:
-    pytest.importorskip("aviconv_asterix")
+    _require_aviconv()
     spec = importlib.util.spec_from_file_location(
         "make_sample_recording", ROOT / "scripts" / "make_sample_recording.py"
     )
@@ -107,7 +119,7 @@ def test_regenerating_gives_the_committed_bytes() -> None:
 
 def _points() -> list[Point]:
     """Decode the sample with aviconv and build Points with the field meaning of points.py."""
-    aviconv = pytest.importorskip("aviconv_asterix")
+    aviconv = _require_aviconv()
     points = []
     walked = {index: (offset, ts) for index, offset, ts in walk_pcap(SAMPLE)}
     for index, (_, frame) in enumerate(_packets(SAMPLE), start=1):

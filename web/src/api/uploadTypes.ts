@@ -98,8 +98,9 @@ export interface Recipe {
   steps: RecipeStep[];
   tolerance_note: string;
   raw_bytes: number;
-  stored_bytes: number;
-  ratio: number;
+  /** Null until the recording is ready: the stored size is only known after apply. */
+  stored_bytes: number | null;
+  ratio: number | null;
 }
 
 export interface QuarantineItem {

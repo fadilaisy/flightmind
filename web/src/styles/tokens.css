@@ -525,3 +525,6 @@ a.fbtn { text-decoration: none; }
 .recentrow .ract:hover { color: var(--action-hover); }
 .rerror { margin: 0; padding: 0 16px 12px; font-size: 12px; line-height: 16px; color: var(--red); }.loadsec .statebox { min-height: 0; padding: 16px; justify-content: flex-start; }
 .loadsec .statebox.empty { background: var(--bg-surface); }
+
+/* Stored size not known yet (BUG-007): muted, smaller than a number. */
+.stats .card .big.unknown, .pagehead ~ .stats .big.unknown { font-size: 20px; line-height: 40px; font-weight: 500; letter-spacing: 0; color: var(--muted); }

@@ -275,6 +275,7 @@ export const STR = {
   statAfterCleaning: "After cleaning",
   statRawSize: "Raw size",
   statStoredSize: "Stored after reduction",
+  knownAfterApply: "Known after apply",
   statSetAside: "set aside, with reasons",
   statSmaller: "smaller",
   recipeTitle: "Cleaning recipe",

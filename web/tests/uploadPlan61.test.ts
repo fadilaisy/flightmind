@@ -49,7 +49,7 @@ describe("mock preview, recipe, quarantine and export (upload plan 6.1)", () => 
     for (let i = 1; i < recipe.steps.length; i++) {
       expect(recipe.steps[i].records_in).toBe(recipe.steps[i - 1].records_in - recipe.steps[i - 1].set_aside);
     }
-    expect(recipe.ratio).toBeCloseTo(recipe.stored_bytes / recipe.raw_bytes, 6);
+    expect(recipe.ratio).toBeCloseTo(recipe.stored_bytes! / recipe.raw_bytes, 6);
   });
 
   it("pages the quarantine list with raw_refs that open", async () => {

@@ -209,13 +209,15 @@ export function mockApi(data: MockData, options: MockOptions = {}): Api {
       return step;
     });
     const stored = Math.round(e.size / 7.6);
+    // Contract (openapi Recipe): stored_bytes and ratio are null until the recording is ready.
+    const known = view(e).status === "ready";
     return {
       input_sha256: "9f3c5a1e0b7d4c28a6e91f03d5b8c7a24e6f1a90b3d2c8e7f5a4b6c1d0e9a21e",
       steps,
       tolerance_note: "Tracks are reduced within 25 m of position error and 50 ft of altitude error. Event windows are never reduced.",
       raw_bytes: e.size,
-      stored_bytes: stored,
-      ratio: e.size === 0 ? 0 : stored / e.size,
+      stored_bytes: known ? stored : null,
+      ratio: known ? (e.size === 0 ? 0 : stored / e.size) : null,
     };
   }
 

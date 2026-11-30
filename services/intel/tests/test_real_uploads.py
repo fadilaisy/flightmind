@@ -374,6 +374,34 @@ def test_scanned_recording_serves_preview_recipe_and_quarantine_from_the_dry_run
     assert client.get(f"/api/recordings/{rid}/export").status_code == 409  # only ready
 
 
+def test_preview_shows_the_same_values_before_and_after_processing(env):
+    """BUG-005: before Apply the preview reads each record's own bytes; after, the stored row."""
+    pytest.importorskip("flightmind_pipeline")
+    client = env["client"]
+    rid = to_scanned(env, drop_first(7))
+    params = {"stream": "s1", "limit": 20}
+    before = client.get(f"/api/recordings/{rid}/preview", params=params).json()
+    check(before, "/api/recordings/{id}/preview")
+    assert all({"ts", "icao24", "lat", "lon"} <= r["decoded"].keys() for r in before["records"])
+
+    client.post(f"/api/recordings/{rid}/process", json={"stream_id": "s1"})
+    env["uploads"].run_pending_once()
+    after = {r["raw_ref"]: r["decoded"] for r in client.get(f"/api/recordings/{rid}/preview", params=params).json()["records"]}
+    compared = 0
+    for rec in before["records"]:
+        for key, value in rec["decoded"].items():
+            if key in ("items", "ts"):
+                continue
+            stored = after[rec["raw_ref"]].get(key)
+            if isinstance(value, float):
+                assert abs(stored - value) <= 1e-3, (rec["raw_ref"], key)
+            else:
+                assert stored == value, (rec["raw_ref"], key)
+            compared += 1
+        assert after[rec["raw_ref"]]["ts"] == rec["decoded"]["ts"], rec["raw_ref"]
+    assert compared > 100
+
+
 def test_ready_recording_adds_compression_and_exports_a_zip(env):
     import csv
     import io

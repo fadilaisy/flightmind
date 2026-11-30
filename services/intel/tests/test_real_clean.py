@@ -284,6 +284,8 @@ def test_scanned_endpoints_without_a_database(monkeypatch, tmp_path):
     client, row = endpoint_client(monkeypatch, tmp_path, "scanned")
     r = client.get("/api/recordings/r1/preview", params={"stream": "s1", "limit": 2})
     assert r.status_code == 200 and len(r.json()["records"]) == 2
+    first = r.json()["records"][0]["decoded"]  # values read from the record itself (BUG-005)
+    assert {"ts", "icao24", "lat", "lon", "items"} <= first.keys() and len(first["icao24"]) == 6
     assert client.get("/api/recordings/r1/preview", params={"stream": "nope"}).status_code == 409
     assert client.get("/api/recordings/nope/recipe").status_code == 404
     recipe = client.get("/api/recordings/r1/recipe").json()

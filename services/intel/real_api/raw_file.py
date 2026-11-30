@@ -13,6 +13,7 @@ what comes back is the ASTERIX block as it was sent.
 """
 import os
 import struct
+from datetime import datetime, timedelta, timezone
 from typing import BinaryIO, Iterator, Optional, Tuple
 
 PCAP_MAGICS = {
@@ -173,6 +174,34 @@ def _udp_payload(packet: bytes, link_type: int) -> bytes:
     """Strip link, IPv4 and UDP headers."""
     ip = udp_ipv4(packet, link_type)
     return ip[(ip[0] & 0x0F) * 4 + 8:]
+
+
+def packet_times(path: str, offsets: "list[Optional[int]]") -> "list[Optional[datetime]]":
+    """UTC capture time of the pcap packet at each offset, as the pipeline's walk_pcap reads it.
+
+    pcapng and raw ASTERIX files have no time here, and an unreadable offset gives None.
+    """
+    times: "list[Optional[datetime]]" = [None] * len(offsets)
+    try:
+        with open(path, "rb") as f:
+            magic = f.read(4)
+            if magic not in PCAP_MAGICS:
+                return times
+            order = PCAP_MAGICS[magic]
+            nanos = magic in (b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d")
+            for i, offset in enumerate(offsets):
+                if offset is None:
+                    continue
+                f.seek(offset)
+                head = f.read(8)
+                if len(head) < 8:
+                    continue
+                sec, frac = struct.unpack(order + "II", head)
+                micros = frac // 1000 if nanos else frac
+                times[i] = datetime.fromtimestamp(sec, timezone.utc) + timedelta(microseconds=micros)
+    except OSError:
+        pass
+    return times
 
 
 def read_block(path: str, record_index: int, offset: Optional[int]) -> bytes:

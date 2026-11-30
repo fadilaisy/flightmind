@@ -51,3 +51,34 @@ def test_cut_short_fspec_raises():
     except ValueError:
         return
     raise AssertionError("expected ValueError")
+
+
+def test_preview_values_match_what_the_pipeline_stores_for_every_fixture_record():
+    """BUG-005: the values the Preview step shows before processing equal the stored ones."""
+    import datetime as dt
+
+    import pytest
+
+    points = pytest.importorskip("flightmind_pipeline.points")
+    keys = ("icao24", "callsign", "lat", "lon", "geo_alt_ft", "baro_alt_ft", "squawk", "gs_kt",
+            "track_deg", "vrate_fpm")
+    # The reference decoder prints GS in NM/s with 7 decimals, so gs_kt differs by up to 4e-4.
+    tol = {"lat": 1e-6, "lon": 1e-6, "gs_kt": 1e-3, "track_deg": 1e-4}
+    ts = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+    for entry in (json.loads(line) for line in FIXTURE_JSONL.read_text(encoding="utf-8").splitlines() if line):
+        got = cat021.preview_values(block_of(bytes.fromhex(entry["hexdata"])))
+        point = points.point_from_block(entry, "r", 1, 0, ts)
+        assert point is not None
+        for key in keys:
+            want = getattr(point, key)
+            if key in tol and want is not None:
+                assert abs(got[key] - want) <= tol[key], (entry["id"], key)
+            else:
+                assert got.get(key) == want, (entry["id"], key)
+
+
+def test_preview_values_of_a_short_or_empty_block():
+    assert cat021.preview_values(b"") == {}
+    assert cat021.preview_values(bytes([21, 0, 4, 0x81])) == {}  # FSPEC cut short
+    # I010 and I080 present, but the record ends inside I080: only what was read before the cut
+    assert cat021.preview_values(block_of(bytes([0x81, 0x10, 50, 201, 0x76]))) == {}

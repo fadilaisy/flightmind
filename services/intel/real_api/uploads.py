@@ -61,7 +61,7 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import clean, raw_file
+from . import cat021, clean, raw_file
 from .db import connect, dsn
 
 log = logging.getLogger("flightmind.uploads")
@@ -680,6 +680,7 @@ def preview(recording_id: str, stream: str, limit: int = Query(8, ge=1, le=200))
         if data.get("stream_id", stream) != stream:
             raise HTTPException(status_code=409, detail=f"Only stream '{data['stream_id']}' of this file is read.")
         records = clean.preview_records(data, recording_id, limit)
+        by_ref: dict = {}
         if row["status"] == "ready" and records:
             stored = conn.execute(
                 "SELECT raw_ref, ts, icao24, callsign, lat, lon, baro_alt_ft, geo_alt_ft, gs_kt, track_deg, "
@@ -687,9 +688,17 @@ def preview(recording_id: str, stream: str, limit: int = Query(8, ge=1, le=200))
                 ([r["raw_ref"] for r in records],),
             ).fetchall()
             by_ref = {r["raw_ref"]: r for r in stored}
-            for rec in records:
-                if rec["raw_ref"] in by_ref:
-                    rec["decoded"] = {**rec["decoded"], **_decoded(by_ref[rec["raw_ref"]])}
+    # Records with no stored row (not processed yet, or set aside) are read from their own bytes,
+    # so the Preview step shows values before Apply too (BUG-005).
+    times = raw_file.packet_times(row["path"], [s.get("offset") for s in data["sample"][:limit]])
+    for rec, ts in zip(records, times):
+        if rec["raw_ref"] in by_ref:
+            values = _decoded(by_ref[rec["raw_ref"]])
+        else:
+            values = cat021.preview_values(bytes.fromhex(rec["hex"]))
+            if ts is not None:
+                values["ts"] = _iso(ts)
+        rec["decoded"] = {**rec["decoded"], **values}
     return {"records": records, "field_quality": clean.field_quality(data)}
 
 

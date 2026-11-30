@@ -5,6 +5,7 @@ import os
 import shlex
 import struct
 import subprocess
+import sys
 import tempfile
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -50,24 +51,36 @@ def _cygpath(windows_path: str) -> str:
     return f"/cygdrive/{windows_path[0].lower()}{windows_path[2:].replace(chr(92), '/')}"
 
 
+def _decoder_command(path: str | os.PathLike[str]) -> tuple[list[str], dict[str, str]]:
+    """Return the argv and environment that run the decoder on `path` for this operating system.
+
+    Windows runs asterix.exe through Cygwin bash. Every other OS runs the binary directly.
+    Both use the same flags: -P -d <ini> -j -f <file>.
+    """
+    env = dict(os.environ)
+    if sys.platform == "win32":
+        asterix_dir = _require_env("FLIGHTMIND_ASTERIX_DIR")
+        cygwin_bin = _require_env("FLIGHTMIND_CYGWIN_BIN")
+        script = (
+            f"cd {shlex.quote(_cygpath(asterix_dir))} && "
+            f"./asterix.exe -P -d config/asterix.ini -j "
+            f"-f {shlex.quote(_cygpath(os.path.abspath(path)))}"
+        )
+        env["PATH"] = cygwin_bin + os.pathsep + env.get("PATH", "")
+        return [os.path.join(cygwin_bin, "bash.exe"), "-lc", script], env
+
+    binary = _require_env("FLIGHTMIND_ASTERIX_BIN")
+    config = _require_env("FLIGHTMIND_ASTERIX_CONFIG")
+    return [binary, "-P", "-d", config, "-j", "-f", os.path.abspath(path)], env
+
+
 def decode_blocks(path: str | os.PathLike[str]) -> Iterator[dict]:
     """Run the ASTERIX decoder in JSON-per-line mode and yield one dict per output line."""
-    asterix_dir = _require_env("FLIGHTMIND_ASTERIX_DIR")
-    cygwin_bin = _require_env("FLIGHTMIND_CYGWIN_BIN")
-
-    script = (
-        f"cd {shlex.quote(_cygpath(asterix_dir))} && "
-        f"./asterix.exe -P -d config/asterix.ini -j "
-        f"-f {shlex.quote(_cygpath(os.path.abspath(path)))}"
-    )
-    env = dict(os.environ)
-    env["PATH"] = cygwin_bin + os.pathsep + env.get("PATH", "")
-    bash = os.path.join(cygwin_bin, "bash.exe")
-
+    argv, env = _decoder_command(path)
     # stderr goes to a file so a chatty decoder cannot fill a pipe and block stdout.
     with tempfile.TemporaryFile() as err:
         proc = subprocess.Popen(
-            [bash, "-lc", script], stdout=subprocess.PIPE, stderr=err, env=env
+            argv, stdout=subprocess.PIPE, stderr=err, env=env
         )
         stdout = proc.stdout
         assert stdout is not None  # set by Popen because stdout=PIPE

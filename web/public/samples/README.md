@@ -8,6 +8,7 @@ It is **synthetic**. Every flight was made up by a script: no real recording, no
 
 - About 15 minutes starting 2026-11-15 10:00:00 UTC, 6,576 packets, 750 kB.
 - Little-endian classic pcap, Ethernet, IPv4/UDP, one stream (10.20.30.11:42001 to 10.20.30.12:8600), one CAT021 record per packet, SAC 0 and SIC 1.
+- Time is in I021/073 and I021/075 (same value, 1/128 s LSB, time of day), as in `fixtures/adsb_sample_500.pcap`. The file has no I021/071.
 - Eleven made-up flights near Jakarta Soekarno-Hatta (WIII), callsigns `DEMO101` to `DEMO111`, about one record per second each.
 
 | Callsign | What happens | Event found |
@@ -24,7 +25,8 @@ It is **synthetic**. Every flight was made up by a script: no real recording, no
 From the repository root, with the pipeline's dev extras installed (`aviconv-asterix`):
 
 ```
-.venv\Scripts\python.exe scripts/make_sample_recording.py
+.venv\Scripts\python.exe scripts/make_sample_recording.py   # Windows
+python scripts/make_sample_recording.py                       # any platform, venv active
 ```
 
 The script uses no randomness, so it writes the same bytes every time. `services/pipeline/tests/test_sample_recording.py` fails when this file and the script disagree, and `test_sample_encoder.py` checks that the script's CAT021 encoder writes the same bytes as real records from `fixtures/adsb_sample_500.pcap`.

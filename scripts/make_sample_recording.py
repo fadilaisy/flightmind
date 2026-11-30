@@ -1,6 +1,7 @@
 """Write the synthetic sample recording that the web app offers on the Load page.
 
-    .venv\\Scripts\\python.exe scripts/make_sample_recording.py
+    .venv\\Scripts\\python.exe scripts/make_sample_recording.py   (Windows)
+    python scripts/make_sample_recording.py                       (any platform, venv active)
 
 The output is web/public/samples/flightmind-sample-cat021.pcap: about 15 minutes of made-up ADS-B
 traffic near Jakarta Soekarno-Hatta (WIII), one CAT021 record per UDP packet, one stream.

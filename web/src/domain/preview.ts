@@ -16,19 +16,42 @@ function str(v: unknown): string {
   return typeof v === "string" && v !== "" ? v : DASH;
 }
 
-/** One row of the decoded preview table. A missing item shows a dash, never a guess. */
+function num(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+function feet(v: number): string {
+  return `${Math.round(v).toLocaleString("en-US")} ft`;
+}
+
+/**
+ * One row of the decoded preview table. The APIs send flat keys (ts, icao24, callsign, lat, lon,
+ * geo_alt_ft, baro_alt_ft); the I021/... keys are a fallback. A missing item shows a dash, never a guess.
+ */
 export function previewRow(r: RawRecord): PreviewRow {
-  const d = r.decoded as Record<string, unknown>;
-  const pos = d["I021/130"] as { lat?: number; lon?: number } | undefined;
-  const h = d["I021/140"];
+  const d = (r.decoded ?? {}) as Record<string, unknown>;
+  const pos = d["I021/130"] as { lat?: unknown; lon?: unknown } | undefined;
+  const lat = num(d["lat"]) ?? num(pos?.lat);
+  const lon = num(d["lon"]) ?? num(pos?.lon);
+  const geo = num(d["geo_alt_ft"]);
+  const baro = num(d["baro_alt_ft"]);
+  const legacy = num(d["I021/140"]);
+  let height = DASH;
+  if (geo !== null) height = feet(geo);
+  else if (baro !== null) height = `${feet(baro)} (baro)`;
+  else if (legacy !== null) height = feet(legacy);
+  const pick = (flat: string, legacyKey: string): string => {
+    const a = str(d[flat]);
+    return a !== DASH ? a : str(d[legacyKey]);
+  };
   return {
     rawRef: r.raw_ref,
-    time: str(d["I021/071"]),
-    target: str(d["I021/080"]),
-    callsign: str(d["I021/170"]),
-    lat: typeof pos?.lat === "number" ? pos.lat.toFixed(5) : DASH,
-    lon: typeof pos?.lon === "number" ? pos.lon.toFixed(5) : DASH,
-    height: typeof h === "number" ? `${Math.round(h).toLocaleString("en-US")} ft` : DASH,
+    time: pick("ts", "I021/071"),
+    target: pick("icao24", "I021/080"),
+    callsign: pick("callsign", "I021/170"),
+    lat: lat !== null ? lat.toFixed(5) : DASH,
+    lon: lon !== null ? lon.toFixed(5) : DASH,
+    height,
   };
 }
 

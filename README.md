@@ -169,6 +169,6 @@ _To be written once `infra/` exists._
 
 - **Code:** [MIT] licence, see `LICENSE`.
 - **Sample recording:** `adsb_5minute.pcap` (5 minutes, 86,660 packets of ASTERIX CAT021) was provided by an aviation advisor for this project and is used with permission. [It is not redistributed in this repo / It may be shared for demo use only.]
-- **Third-party tools:** the asterix decoder and `aviconv-asterix` (used only as a dev-time cross-check of our decoder) keep their own licences.
+- **Third-party tools:** the asterix decoder and `aviconv-asterix` (a dev-time cross-check of our decoder, and the encoder that `scripts/make_sample_recording.py` uses to write the shipped sample file) keep their own licences.
 
 See [LICENSE](LICENSE).

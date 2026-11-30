@@ -37,6 +37,7 @@ export function StreamsView({ recording, onUse, onAnotherFile }: Props) {
         {recording.streams.length === 0 ? (
           <p style={{ padding: 16 }}>{STR.streamsNone}</p>
         ) : (
+          <div className="tablescroll">
           <table>
             <thead>
               <tr>
@@ -54,6 +55,7 @@ export function StreamsView({ recording, onUse, onAnotherFile }: Props) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

@@ -37,6 +37,6 @@ describe("records", () => {
     expect(rec.label).toContain("Record 3");
     expect(rec.label).toContain("10 bytes");
     expect(rec.children).toHaveLength(2);
-    expect(rec.children[0].children.map((c) => c.label)).toContain("Raw: not in the API response");
+    expect(rec.children[0].children.map((c) => c.label).some((l) => l.startsWith("Raw:"))).toBe(false);
   });
 });

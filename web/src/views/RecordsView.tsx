@@ -46,7 +46,7 @@ function useRecord(api: Api, rawRef: string | null): { loaded: Loaded; retry: ()
   return { loaded: state, retry: () => setAttempt((n) => n + 1) };
 }
 
-const Muted = ({ children = STR.notInApi }: { children?: string }) => <span className="muted faint">{children}</span>;
+const Muted = ({ children = STR.notDecoded }: { children?: string }) => <span className="muted faint">{children}</span>;
 
 export function RecordsView({ api, events, eventId }: Props) {
   const store = getStore();
@@ -163,6 +163,7 @@ export function RecordsView({ api, events, eventId }: Props) {
             <header>
               <b>{STR.framesTitle}</b> <span className="muted">{refs.length} records in the flagged window</span>
             </header>
+            <div className="tablescroll">
             <table>
               <thead>
                 <tr>
@@ -181,6 +182,7 @@ export function RecordsView({ api, events, eventId }: Props) {
                 </tr>
               </tbody>
             </table>
+            </div>
           </section>
 
           <div className="recpair">
@@ -201,8 +203,8 @@ export function RecordsView({ api, events, eventId }: Props) {
                 <tbody>
                   <tr className="sel">
                     <td className="mono">1</td>
-                    <td title={STR.notInApi}><Muted>n/a</Muted></td>
-                    <td title={STR.notInApi}><Muted>n/a</Muted></td>
+                    <td title={STR.notDecoded}><Muted>n/a</Muted></td>
+                    <td title={STR.notDecoded}><Muted>n/a</Muted></td>
                     <td className="mono">021</td>
                   </tr>
                 </tbody>
@@ -212,7 +214,7 @@ export function RecordsView({ api, events, eventId }: Props) {
 
             <section className="reccard" aria-label={STR.recordsTableTitle}>
               <header>
-                <b>{STR.recordsTableTitle}</b> <span className="muted" title={STR.notInApi}>in block 1</span>
+                <b>{STR.recordsTableTitle}</b> <span className="muted" title={STR.notDecoded}>in block 1</span>
               </header>
               <div className="recscroll">
               <table>
@@ -239,7 +241,7 @@ export function RecordsView({ api, events, eventId }: Props) {
                         title={r}
                       >
                         <td className="mono">{parsed ? parsed.recordIndex : r}</td>
-                        <td title={STR.notInApi}>
+                        <td title={STR.notDecoded}>
                           <Muted>n/a</Muted>
                         </td>
                         <td className="mono">{known ? byteCount(known.hex) : <Muted>n/a</Muted>}</td>
@@ -276,6 +278,7 @@ export function RecordsView({ api, events, eventId }: Props) {
             {loaded.status === "loading" && <p className="muted pad">{STR.recordLoading}</p>}
             {loaded.status === "idle" && <p className="muted pad">{STR.selectRecord}</p>}
             {record && (
+              <div className="tablescroll">
               <table>
                 <thead>
                   <tr>
@@ -295,9 +298,9 @@ export function RecordsView({ api, events, eventId }: Props) {
                       aria-selected={it.path === path}
                       onClick={() => setPath(it.path)}
                     >
-                      <td title={STR.notInApi}><Muted>n/a</Muted></td>
-                      <td title={STR.notInApi}><Muted>n/a</Muted></td>
-                      <td title={STR.notInApi}><Muted>n/a</Muted></td>
+                      <td title={STR.notDecoded}><Muted>n/a</Muted></td>
+                      <td title={STR.notDecoded}><Muted>n/a</Muted></td>
+                      <td title={STR.notDecoded}><Muted>n/a</Muted></td>
                       <td className="mono">{it.id}</td>
                       <td className="sans">{it.known ? it.name : it.path}</td>
                       <td className="mono">{it.value}</td>
@@ -305,6 +308,7 @@ export function RecordsView({ api, events, eventId }: Props) {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </section>
         </div>
@@ -328,7 +332,7 @@ export function RecordsView({ api, events, eventId }: Props) {
                   </p>
                   <div className="valueband">
                     <span className="mono">
-                      <Muted>{`${STR.rawValue} ${STR.notInApi}`}</Muted>
+                      <Muted>{STR.notDecoded}</Muted>
                     </span>
                     <span className="mono">{item.lsb ? `× ${item.lsb}` : "× 1"}</span>
                     <span className="mono">= {item.value}</span>

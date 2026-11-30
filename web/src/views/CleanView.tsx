@@ -148,8 +148,14 @@ export function CleanView({ api, recording, streamId, onReady, onReviewEvents }:
             </div>
             <div className="card">
               <div className="muted">{STR.statStoredSize}</div>
-              <div className="big">{formatSize(recipe.stored_bytes)}</div>
-              <div className="muted cap">{smallerText(totals.smallerBy)}</div>
+              {recipe.stored_bytes == null ? (
+                <div className="big unknown">{STR.knownAfterApply}</div>
+              ) : (
+                <>
+                  <div className="big">{formatSize(recipe.stored_bytes)}</div>
+                  <div className="muted cap">{smallerText(totals.smallerBy)}</div>
+                </>
+              )}
             </div>
           </div>
           {listing ? (

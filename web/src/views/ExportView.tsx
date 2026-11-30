@@ -18,7 +18,7 @@ export interface ExportFile {
 /** The four files in the export zip and what each holds. */
 export function exportFiles(recipe: Recipe | null, eventCount: number | null, quarantineTotal: number | null): ExportFile[] {
   return [
-    { name: "cleaned.csv", note: STR.fileCleanedNote, size: recipe ? formatSize(recipe.stored_bytes) : null },
+    { name: "cleaned.csv", note: STR.fileCleanedNote, size: recipe && recipe.stored_bytes != null ? formatSize(recipe.stored_bytes) : null },
     { name: "events.csv", note: STR.fileEventsNote, size: eventCount === null ? null : `${nf(eventCount)} ${eventCount === 1 ? "row" : STR.rows}` },
     { name: "quarantine.csv", note: STR.fileQuarantineNote, size: quarantineTotal === null ? null : `${nf(quarantineTotal)} ${quarantineTotal === 1 ? "row" : STR.rows}` },
     { name: "recipe.json", note: STR.fileRecipeNote, size: null },
@@ -90,12 +90,22 @@ export function ExportView({ api, recording }: { api: Api; recording: Recording 
           </div>
           <div className="card">
             <div className="muted">{STR.sizeAfter}</div>
-            <div className="big">{formatSize(recipe.stored_bytes)}</div>
-            <div className="muted cap">stored after reduction</div>
+            {recipe.stored_bytes == null ? (
+              <div className="big unknown">{STR.knownAfterApply}</div>
+            ) : (
+              <>
+                <div className="big">{formatSize(recipe.stored_bytes)}</div>
+                <div className="muted cap">stored after reduction</div>
+              </>
+            )}
           </div>
           <div className="card">
             <div className="muted">Smaller by</div>
-            <div className="big">{smallerText(totals.smallerBy).replace(" smaller", "")}</div>
+            {totals.smallerBy == null ? (
+              <div className="big unknown">{STR.knownAfterApply}</div>
+            ) : (
+              <div className="big">{smallerText(totals.smallerBy).replace(" smaller", "")}</div>
+            )}
             <div className="muted cap">events kept at full resolution</div>
           </div>
         </div>

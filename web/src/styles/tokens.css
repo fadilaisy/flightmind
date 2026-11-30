@@ -525,3 +525,85 @@ a.fbtn { text-decoration: none; }
 .recentrow .ract:hover { color: var(--action-hover); }
 .rerror { margin: 0; padding: 0 16px 12px; font-size: 12px; line-height: 16px; color: var(--red); }.loadsec .statebox { min-height: 0; padding: 16px; justify-content: flex-start; }
 .loadsec .statebox.empty { background: var(--bg-surface); }
+
+/* Stored size not known yet (BUG-007): muted, smaller than a number. */
+.stats .card .big.unknown, .pagehead ~ .stats .big.unknown { font-size: 20px; line-height: 40px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+
+/* Tables scroll sideways inside their card (BUG-008). */
+.tablescroll { overflow-x: auto; max-width: 100%; }
+
+/* Tablet and phone: the three-column Trajectory screen stacks (BUG-008). */
+@media (max-width: 900px) {
+  .three { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .side { border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .side.r { border-left: 0; border-top: 1px solid var(--border-subtle); overflow: visible; }
+  .evlist { max-height: 320px; }
+  .center { overflow: visible; }
+}
+
+/* Phone: no horizontal page scroll at 390 px (BUG-008). */
+@media (max-width: 760px) {
+  :root { --appbar-h: 128px; }
+  header.appbar { height: auto; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; }
+  nav.tabs { order: 2; flex: 1 0 100%; min-width: 0; overflow-x: auto; flex-wrap: nowrap; white-space: nowrap; align-self: auto; -webkit-overflow-scrolling: touch; }
+  nav.tabs button { flex: none; padding: 8px 12px 0; gap: 8px; }
+  header.appbar .spacer { order: 3; flex: 1 1 0; min-width: 0; }
+  header.appbar .status { order: 3; flex-wrap: wrap; min-width: 0; gap: 4px 12px; overflow-wrap: anywhere; }
+  header.appbar > [role="alert"] { order: 3; }
+  header.appbar > .fbtn { order: 4; }
+
+  .wrap { padding: 20px 16px; }
+  .pagehead, .rechead { flex-direction: column; align-items: stretch; gap: 12px; }
+  .pagehead .rowbtns, .recbtns { flex-direction: column; width: 100%; gap: 8px; }
+  .pagehead .rowbtns .fbtn, .recbtns .btn { width: 100%; justify-content: center; text-align: center; }
+  .pagehead p { max-width: none; }
+  .pagehead h1, .rechead h1 { overflow-wrap: anywhere; }
+
+  .stats, .stats.cols3 { grid-template-columns: 1fr; }
+  .tablescroll table { min-width: 560px; }
+  .evtable th, .evtable td { padding: 12px 14px; }
+
+  .qrow { grid-template-columns: minmax(0, 1fr) 56px; gap: 4px 12px; }
+  .qrow .qitem, .qrow .qlabel { grid-column: 1 / -1; }
+  .qrow .qbar { grid-column: 1; }
+  .qrow .qpct { grid-column: 2; }
+  .steps li { flex-wrap: wrap; }
+  .files li { flex-wrap: wrap; padding: 14px 16px; }
+  .pager { flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+  .cardtitle { padding: 14px 16px; }
+
+  .loadpage { padding: 24px 16px 24px; }
+  .loadbox h1 { font-size: 24px; line-height: 32px; }
+  .capgrid { grid-template-columns: 1fr; }
+  .recentrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .recentrow .rname { grid-column: 1 / -1; }
+  .samplerow, .rowbtns { flex-wrap: wrap; }
+
+  .trackhead { flex-wrap: wrap; gap: 8px 12px; }
+  .trackhead h2, .trackhead .sub { white-space: normal; }
+  .trackhead .spacer { flex: 1 0 100%; height: 0; }
+  .center { padding: 12px; }
+  .viewport { height: 360px; }
+  .legend { flex-wrap: wrap; gap: 4px 12px; right: 15px; }
+  .scrub { gap: 8px; padding: 0 10px; }
+
+  .drawer { width: 100vw; }
+  .dstats { flex-wrap: wrap; }
+  .dhead, .dbody, .dfoot { padding-left: 16px; padding-right: 16px; }
+  .dfoot { flex-wrap: wrap; }
+  .picker { left: 8px; right: 8px; width: auto; }
+  .dlgback { align-items: flex-start; }
+  .dlg { width: 96vw; }
+  .dlghead { flex-wrap: wrap; gap: 8px 16px; padding: 14px 16px 10px; }
+  .dlgbody { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  .dlgleft { border-right: 0; border-bottom: 1px solid var(--blue-200); }
+  .dlgfoot { flex-wrap: wrap; padding: 12px 16px; }
+  .dlgfoot .filter { flex: 1 1 100%; max-width: none; }
+  .hexpane { overflow-x: auto; }
+  .recpage { padding: 16px 16px 24px; }
+}
+
+@media (max-width: 760px) {
+  .maplabel.r, .maphint, .chartflag { display: none; }
+  .maplabel.l { max-width: calc(100% - 30px); white-space: normal; }
+}

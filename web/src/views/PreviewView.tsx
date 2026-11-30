@@ -89,6 +89,7 @@ export function PreviewView({ api, recording, streamId, onContinue, onAnotherFil
             <h2 className="cardtitle">
               {STR.previewTitle} <span className="muted small">{STR.previewFirst} {data.records.length}</span>
             </h2>
+            <div className="tablescroll">
             <table>
               <thead>
                 <tr>
@@ -124,6 +125,7 @@ export function PreviewView({ api, recording, streamId, onContinue, onAnotherFil
                 })}
               </tbody>
             </table>
+            </div>
           </div>
           <div className="card quality" aria-label={STR.fieldQualityTitle}>
             <h2 className="cardtitle flat">

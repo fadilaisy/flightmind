@@ -82,12 +82,8 @@ export function RawRecordViewer({ api, rawRef, event = null, onClose, onOpenInRe
             <span className="mono">{record?.recording_file_id ?? "…"}</span>
           </div>
           <div className="meta">
-            <span className="lbl">Stream</span>
-            <span className="muted">{STR.notInApi}</span>
-          </div>
-          <div className="meta">
-            <span className="lbl">CAT / ed.</span>
-            <span className="mono">021</span> <span className="muted">/ {STR.notInApi}</span>
+            <span className="lbl">CAT</span>
+            <span className="mono">021</span>
           </div>
           <button type="button" className="dlgx" aria-label={STR.close} onClick={onClose}>
             ×
@@ -112,8 +108,8 @@ export function RawRecordViewer({ api, rawRef, event = null, onClose, onOpenInRe
             <div className="dlgright">
               <div className="dlgsec">
                 <b>{item ? `${item.id} · bits` : STR.itemBits}</b>
-                <span>{STR.notInApi}</span>
               </div>
+              {!item && <p className="muted" style={{ margin: "6px 0" }}>{STR.notDecoded}</p>}
               {item && (
                 <div className="valueband">
                   <span className="mono muted">{STR.rawValue}</span>
@@ -141,12 +137,16 @@ export function RawRecordViewer({ api, rawRef, event = null, onClose, onOpenInRe
         )}
 
         <footer className="dlgfoot">
-          <span className="muted" style={{ fontSize: 12 }}>
-            Wireshark
-          </span>
-          <code className="filter mono" title={filter ?? STR.notInApi}>
-            {filter ?? STR.notInApi}
-          </code>
+          {filter && (
+            <>
+              <span className="muted" style={{ fontSize: 12 }}>
+                Wireshark
+              </span>
+              <code className="filter mono" title={filter}>
+                {filter}
+              </code>
+            </>
+          )}
           <div className="spacer" />
           <button type="button" className="btn ghost" disabled={!filter} onClick={copy}>
             {copied ? STR.copied : STR.copyFilterShort}

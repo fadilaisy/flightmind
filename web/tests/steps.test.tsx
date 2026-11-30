@@ -106,8 +106,42 @@ describe("CleanView", () => {
     expect(host.querySelectorAll(".steps li")).toHaveLength(4);
     expect(host.textContent).toContain("Duplicate records");
     expect(host.textContent).toContain("Tracks are reduced within 25 m");
-    expect(host.textContent).toContain("smaller");
+    expect(host.textContent).toContain("Known after apply");
     expect([...host.querySelectorAll("button")].some((b) => /^\d+ m$/.test(b.textContent ?? ""))).toBe(false);
+    done();
+  });
+
+  it("keeps the stored size and the smaller line when stored_bytes is a number", async () => {
+    const { api, recording } = await scannedRecording();
+    const known = { ...api, recordingRecipe: async (...a: Parameters<Api["recordingRecipe"]>) => ({ ...(await api.recordingRecipe(...a)), stored_bytes: 41_200_000, ratio: 0.13 }) } as Api;
+    const { host, done } = mount(<CleanView api={known} recording={recording} streamId="s1" onReady={() => {}} onReviewEvents={() => {}} />);
+    await flush();
+    expect(host.textContent).toContain("MB");
+    expect(host.textContent).toContain("smaller");
+    expect(host.textContent).not.toContain("Known after apply");
+    done();
+  });
+
+  it("says the stored size is known after apply when the API sends stored_bytes null (BUG-007)", async () => {
+    const { api, recording } = await scannedRecording();
+    const pending = { ...api, recordingRecipe: async (...a: Parameters<Api["recordingRecipe"]>) => ({ ...(await api.recordingRecipe(...a)), stored_bytes: null, ratio: null }) } as Api;
+    const { host, done } = mount(<CleanView api={pending} recording={recording} streamId="s1" onReady={() => {}} onReviewEvents={() => {}} />);
+    await flush();
+    expect(host.textContent).not.toContain("0.0 MB");
+    expect(host.textContent).not.toContain("smaller");
+    expect(host.textContent).toContain("Known after apply");
+    expect(host.querySelector(".big.unknown")?.textContent).toBe("Known after apply");
+    expect(host.textContent).toContain("Tracks are reduced within 25 m");
+    done();
+  });
+
+  it("shows the ExportView sizes as known after apply when stored_bytes is null", async () => {
+    const { api, recording } = await scannedRecording();
+    const pending = { ...api, recordingRecipe: async (...a: Parameters<Api["recordingRecipe"]>) => ({ ...(await api.recordingRecipe(...a)), stored_bytes: null, ratio: null }) } as Api;
+    const { host, done } = mount(<ExportView api={pending} recording={recording} />);
+    await flush();
+    expect(host.textContent).not.toContain("0.0 MB");
+    expect(host.textContent).toContain("Known after apply");
     done();
   });
 

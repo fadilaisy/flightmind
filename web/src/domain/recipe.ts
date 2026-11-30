@@ -16,7 +16,7 @@ export function recipeTotals(r: Recipe): RecipeTotals {
     decoded,
     setAside,
     afterCleaning: decoded - setAside,
-    smallerBy: r.stored_bytes > 0 ? r.raw_bytes / r.stored_bytes : null,
+    smallerBy: r.stored_bytes != null && r.stored_bytes > 0 ? r.raw_bytes / r.stored_bytes : null,
   };
 }
 
@@ -33,5 +33,6 @@ export function shareText(count: number, total: number): string {
 }
 
 export function sizeLine(r: Recipe): string {
+  if (r.stored_bytes == null) return `${formatSize(r.raw_bytes)} raw`;
   return `${formatSize(r.raw_bytes)} raw, ${formatSize(r.stored_bytes)} stored`;
 }

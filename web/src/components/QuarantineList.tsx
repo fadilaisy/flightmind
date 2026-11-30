@@ -60,6 +60,7 @@ export function QuarantineList({ api, recordingId, steps, onClose }: Props) {
         <StateBox kind="loading" title={STR.quarantineLoading} />
       ) : (
         <>
+          <div className="tablescroll">
           <table>
             <thead>
               <tr>
@@ -84,6 +85,7 @@ export function QuarantineList({ api, recordingId, steps, onClose }: Props) {
               ))}
             </tbody>
           </table>
+          </div>
           <div className="pager">
             <span className="muted">
               {STR.recordsShown} {pageLine(offset, page.items.length, page.total)}

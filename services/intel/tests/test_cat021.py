@@ -1,6 +1,9 @@
 """The CAT021 FSPEC reader (SCRUM-68) against the reference decoder's output."""
 import json
 import re
+from datetime import datetime, timezone
+
+import pytest
 
 from real_api import cat021
 from realdb import FIXTURE_JSONL
@@ -51,3 +54,46 @@ def test_cut_short_fspec_raises():
     except ValueError:
         return
     raise AssertionError("expected ValueError")
+
+
+# ---------- values_of_block (BUG-005) ----------
+
+VALUE_KEYS = ("icao24", "callsign", "lat", "lon", "geo_alt_ft", "baro_alt_ft", "squawk", "gs_kt", "track_deg",
+              "vrate_fpm")
+TOLERANCE = {"lat": 1e-6, "lon": 1e-6, "track_deg": 1e-4, "gs_kt": 1e-3}  # the decoder prints 7 decimals
+
+
+def test_values_match_the_pipeline_point_for_every_fixture_record():
+    points = pytest.importorskip("flightmind_pipeline.points")
+    lines = [json.loads(line) for line in FIXTURE_JSONL.read_text(encoding="utf-8").splitlines() if line]
+    assert len(lines) == 500
+    seen = set()
+    for n, entry in enumerate(lines, 1):
+        values = cat021.values_of_block(block_of(bytes.fromhex(entry["hexdata"])))
+        point = points.point_from_block(entry, "r1", n, 0, datetime(2026, 1, 1, tzinfo=timezone.utc))
+        assert point is not None, n
+        for key in VALUE_KEYS:
+            expected = getattr(point, key)
+            if expected is None:
+                assert key not in values, (n, key, values.get(key))
+                continue
+            seen.add(key)
+            if key in TOLERANCE:
+                assert abs(values[key] - expected) <= TOLERANCE[key], (n, key, values[key], expected)
+            else:
+                assert values[key] == expected, (n, key, values[key], expected)
+    assert seen == set(VALUE_KEYS)  # the fixture exercises every key
+
+
+def test_empty_block_and_cut_short_fspec_give_nothing():
+    assert cat021.values_of_block(b"") == {}
+    assert cat021.values_of_block(bytes([21, 0, 3])) == {}
+    assert cat021.values_of_block(block_of(bytes([0x81]))) == {}  # FX set, no second FSPEC octet
+
+
+def test_record_cut_inside_i080_keeps_what_came_before():
+    # FSPEC 0x85 0x10: I010, I130, then I080 (FRN 11). I130 is lat 45, lon -90; I080 has 2 of its 3 octets.
+    lat, lon = (45 * 2 ** 23 // 180).to_bytes(3, "big"), (-90 * 2 ** 23 // 180).to_bytes(3, "big", signed=True)
+    record = bytes([0x85, 0x10, 0x32, 0xC9]) + lat + lon + bytes([0x76, 0xCC])
+    assert cat021.values_of_block(block_of(record)) == {"lat": 45.0, "lon": -90.0}
+    assert cat021.values_of_block(block_of(record + bytes([0x67])))["icao24"] == "76cc67"

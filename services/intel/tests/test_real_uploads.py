@@ -412,3 +412,39 @@ def test_ready_recording_adds_compression_and_exports_a_zip(env):
     assert len(cleaned) == stored and len(events) == n_events
     assert {"raw_ref", "flags", "ts", "icao24"} <= set(cleaned[0])
     assert not list(Path(tempfile.gettempdir()).glob("flightmind-export-*"))  # the temp zip is deleted after sending
+
+
+def test_preview_before_processing_shows_the_values_stored_after(env):
+    """BUG-005: the Preview step before "Apply" reads values from the file; they must equal the rows stored later."""
+    pytest.importorskip("flightmind_pipeline")
+    import psycopg
+
+    client = env["client"]
+    rid = to_scanned(env, drop_first(7))
+    params = {"stream": "s1", "limit": 20}
+    r = client.get(f"/api/recordings/{rid}/preview", params=params)
+    assert r.status_code == 200, r.text
+    check(r.json(), "/api/recordings/{id}/preview")
+    before = {x["raw_ref"]: x["decoded"] for x in r.json()["records"]}
+    assert len(before) == 20
+    assert all({"ts", "icao24", "lat", "lon", "items"} <= set(d) for d in before.values())
+
+    client.post(f"/api/recordings/{rid}/process", json={"stream_id": "s1"})
+    env["uploads"].run_pending_once()
+    assert get(client, rid)["status"] == "ready"
+    r = client.get(f"/api/recordings/{rid}/preview", params=params)
+    check(r.json(), "/api/recordings/{id}/preview")
+    after = {x["raw_ref"]: x["decoded"] for x in r.json()["records"]}
+    assert after.keys() == before.keys()
+
+    with psycopg.connect(env["dsn"]) as conn:
+        stored = {ref for ref, in conn.execute("SELECT raw_ref FROM telemetry WHERE raw_ref = ANY(%s)", (list(before),))}
+    assert stored  # some of the 20 records are kept by the compression, so the check below means something
+    for ref in stored:
+        old, new = before[ref], after[ref]
+        assert set(old) - {"items"} == set(new) - {"items", "on_ground"}, ref
+        for key, value in old.items():
+            if isinstance(value, float):
+                assert abs(value - new[key]) <= 1e-3, (ref, key, value, new[key])
+            else:
+                assert value == new[key], (ref, key, value, new[key])

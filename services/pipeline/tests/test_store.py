@@ -1,4 +1,9 @@
-"""Database tests for store.write_recording. They need FLIGHTMIND_TEST_DSN and are skipped without it."""
+"""Database tests for store.write_recording. They need FLIGHTMIND_TEST_DSN and are skipped without it.
+
+The test database must already hold the schema. Load infra/db/init/00_extensions.sql and
+contracts/schema.sql into the test database first; the schema_loaded fixture fails with that
+message when the telemetry table is missing.
+"""
 
 import os
 from collections.abc import Iterator
@@ -87,6 +92,18 @@ def _delete_test_rows(conn: psycopg.Connection) -> None:
     )
     conn.execute("DELETE FROM recording_files WHERE id = %s", (TEST_REC,))
     conn.commit()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def schema_loaded() -> None:
+    assert TEST_DSN is not None
+    with psycopg.connect(TEST_DSN) as connection:
+        row = connection.execute("SELECT to_regclass('public.telemetry')").fetchone()
+    if row is None or row[0] is None:
+        pytest.fail(
+            "Load infra/db/init/00_extensions.sql and contracts/schema.sql into the test database first",
+            pytrace=False,
+        )
 
 
 @pytest.fixture

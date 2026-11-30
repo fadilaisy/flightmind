@@ -73,6 +73,7 @@ export function EventsView({ events, states }: Props) {
         {shown.length === 0 ? (
           <p style={{ padding: 16 }}>{events.length === 0 ? STR.noEvents : STR.noMatches}</p>
         ) : (
+          <div className="tablescroll">
           <table>
             <thead>
               <tr>
@@ -121,6 +122,7 @@ export function EventsView({ events, states }: Props) {
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
       <p className="muted" style={{ fontSize: 12.5 }}>{STR.eventsDisclaimerShort}</p>

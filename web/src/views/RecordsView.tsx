@@ -163,6 +163,7 @@ export function RecordsView({ api, events, eventId }: Props) {
             <header>
               <b>{STR.framesTitle}</b> <span className="muted">{refs.length} records in the flagged window</span>
             </header>
+            <div className="tablescroll">
             <table>
               <thead>
                 <tr>
@@ -181,6 +182,7 @@ export function RecordsView({ api, events, eventId }: Props) {
                 </tr>
               </tbody>
             </table>
+            </div>
           </section>
 
           <div className="recpair">
@@ -276,6 +278,7 @@ export function RecordsView({ api, events, eventId }: Props) {
             {loaded.status === "loading" && <p className="muted pad">{STR.recordLoading}</p>}
             {loaded.status === "idle" && <p className="muted pad">{STR.selectRecord}</p>}
             {record && (
+              <div className="tablescroll">
               <table>
                 <thead>
                   <tr>
@@ -305,6 +308,7 @@ export function RecordsView({ api, events, eventId }: Props) {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </section>
         </div>

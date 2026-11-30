@@ -91,3 +91,18 @@
 .dlgfoot .btn.ghost { color: var(--ink); }
 .dlgfoot .btn.alt { border-color: var(--action-primary); color: var(--action-primary); }
 .dlgfoot .btn.primary { background: var(--action-primary); border-color: var(--action-primary); }
+
+/* Phone and tablet: Records columns stack (BUG-008). */
+@media (max-width: 900px) {
+  .reccols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .recstrip { grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .recpair { grid-template-columns: minmax(0, 1fr); }
+  .recpair .reccard { max-height: 240px; }
+  .recfilter { flex-wrap: wrap; }
+  .recfilterText { flex: 1 1 100%; }
+  .reccard table { min-width: 480px; }
+  .valueband { gap: 8px 14px; }
+  .valueband .datum { margin-left: 0; }
+}

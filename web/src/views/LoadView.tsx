@@ -3,6 +3,7 @@ import { ApiError, type Api } from "../api/client";
 import type { Recording } from "../api/uploadTypes";
 import { DropZone } from "../components/DropZone";
 import { RecentRecordings } from "../components/RecentRecordings";
+import { SampleRecording } from "../components/SampleRecording";
 import { StateBox } from "../components/StateBox";
 import {
   STAGES,
@@ -142,6 +143,7 @@ export function LoadView({ api, follow = null, start = null, onReady, onScanned,
         {phase.name === "choose" && (
           <>
             <DropZone onFile={pick} />
+            <SampleRecording onFile={pick} onError={(message) => setPhase({ name: "failed", message })} />
             <section className="loadsec" aria-label={STR.analyzeTitle}>
               <div className="loadsec-head">
                 <h2>{STR.analyzeTitle}</h2>

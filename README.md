@@ -153,6 +153,14 @@ $env:VITE_API_BASE="https://flightmind-roan.vercel.app"; npm run dev
 ```
 
 With `VITE_API_BASE` empty, the app uses the local mock and labels the numbers "sample data".
+## Try it without your own file
+
+On the Load page, press **Try a sample recording**. The app fetches `web/public/samples/flightmind-sample-cat021.pcap` and sends it through the same upload, scan and processing as a file you drop. Pick the one CAT021 stream when asked, and the run finds one go-around (DEMO103), one holding pattern (DEMO102) and one 7700 emergency squawk (DEMO104).
+
+The link under the button, "Download the sample", saves the same file so you can drop it by hand.
+
+The sample is synthetic: eleven made-up flights near Jakarta Soekarno-Hatta, about 15 minutes, 750 kB, generated for this demo by `scripts/make_sample_recording.py` (CC0). See `web/public/samples/README.md`.
+
 ## Setup
 
 _To be written once `infra/` exists._
@@ -161,6 +169,6 @@ _To be written once `infra/` exists._
 
 - **Code:** [MIT] licence, see `LICENSE`.
 - **Sample recording:** `adsb_5minute.pcap` (5 minutes, 86,660 packets of ASTERIX CAT021) was provided by an aviation advisor for this project and is used with permission. [It is not redistributed in this repo / It may be shared for demo use only.]
-- **Third-party tools:** the asterix decoder and `aviconv-asterix` (used only as a dev-time cross-check of our decoder) keep their own licences.
+- **Third-party tools:** the asterix decoder and `aviconv-asterix` (a dev-time cross-check of our decoder, and the encoder that `scripts/make_sample_recording.py` uses to write the shipped sample file) keep their own licences.
 
 See [LICENSE](LICENSE).

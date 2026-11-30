@@ -3,6 +3,7 @@ data/
 *.ast
 *.pcap
 !fixtures/**
+!web/public/samples/*.pcap
 .env
 node_modules/
 __pycache__/

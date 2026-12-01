@@ -102,7 +102,16 @@ def default_recording(conn) -> Optional[str]:
 
 
 def _resolve(conn, recording: Optional[str]) -> Optional[str]:
-    return recording if recording else default_recording(conn)
+    """The recording to read, or None for no data. An upload that is not ready has none (contract
+    RecordingFilter), though a failed or still-storing job may already have written rows."""
+    if not recording:
+        return default_recording(conn)
+    has_uploads = conn.execute("SELECT to_regclass('public.uploads') IS NOT NULL AS ok").fetchone()["ok"]
+    if has_uploads and conn.execute(
+        "SELECT 1 FROM uploads WHERE id = %s AND status <> 'ready'", (recording,)
+    ).fetchone():
+        return None
+    return recording  # ready, a CLI load, or unknown (the queries then find nothing)
 
 
 def _event(row: dict) -> dict:

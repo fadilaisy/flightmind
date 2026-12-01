@@ -84,7 +84,18 @@ def test_upload_runs_the_read_checks_before_it_uploads(base, capsys, monkeypatch
     assert raw < post
 
 
+def test_api_only_skips_the_web_ui_check(base, capsys):
+    # The mock API alone serves no web UI at /, like the Railway backend (BUG-001/002/006).
+    assert smoke.main(["smoke.py", base]) == 1
+    assert capsys.readouterr().out.startswith(f"FAIL {base}/:")
+    assert smoke.main(["smoke.py", base, "--api-only"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == f"ok {base}/api/meta"
+    assert f"ok {base}/" not in lines
+
+
 @pytest.mark.parametrize("argv", [
+    ["smoke.py", "--api-only"],
     ["smoke.py"],
     ["smoke.py", "--upload"],
     ["smoke.py", "http://x", "--upload-file"],

@@ -163,11 +163,12 @@ The server was checked in Kiro twice, against the mock API. Both clips are in
 
 ## Work done outside Kiro, and how it was brought back
 
-Some Role 3 work was written without Kiro and carries `Kiro: none` in the log:
-the upload contract (SCRUM-62), the first real API and the upload worker (SCRUM-37,
-SCRUM-64), and the local demo behind a Cloudflare tunnel (SCRUM-65). Several deploy fixes
-and the proof runs of the agent on the live LLM API were also done by hand. Each has a
-`KIRO.md` row that says "by hand, outside Kiro".
+Some Role 3 work was written with Claude Code, outside Kiro, and carries `Kiro: none` in
+the log: the upload contract (SCRUM-62), the first real API and the upload worker
+(SCRUM-37, SCRUM-64), and the local demo behind a Cloudflare tunnel (SCRUM-65). Several
+deploy fixes and the proof runs of the agent on the live LLM API were also done by hand.
+Each has a `KIRO.md` row that says "by hand, outside Kiro" and, where it applies, names
+the tool (see the SCRUM-62, SCRUM-37 + SCRUM-64 and SCRUM-65 rows).
 
 To bring the real API and upload backend back under Kiro, the `real-api-uploads` spec was
 written afterwards from the existing code, the contract and the tickets. Its first line

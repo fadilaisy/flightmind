@@ -2,9 +2,14 @@
 
     python infra/smoke.py https://flightmind.vercel.app
     python infra/smoke.py https://<name>.trycloudflare.com --upload
+    python infra/smoke.py https://<backend>.up.railway.app --api-only --upload
 
 Prints "ok <url>" per passed check. On the first failure prints "FAIL <url>: <reason>"
 and exits 1. Exit 2 on bad usage, 0 when every check passes.
+
+--api-only skips the first check (`/` must be text/html). Use it against a server that serves
+the API alone, such as the Railway backend built from services/intel/Dockerfile, whose web UI is
+on Vercel (BUG-001/002/006).
 
 --upload runs the read checks first, on the recording the app opens by default. Then it sends
 fixtures/adsb_sample_500.pcap in parts to the real API, processes its stream, waits for ready
@@ -165,14 +170,15 @@ def run_upload(base: str, path: Path = FIXTURE, timeout: float = UPLOAD_TIMEOUT)
     print(f"ok {events_url} ({len(events)} events)")
 
 
-def run(base: str, allow_no_events: bool = False) -> None:
+def run(base: str, allow_no_events: bool = False, api_only: bool = False) -> None:
     base = base.rstrip("/")
 
-    url = base + "/"
-    ctype, _ = fetch(url)
-    if "text/html" not in ctype.lower():
-        raise Failure(url, f"Content-Type is {ctype!r}, expected text/html")
-    print(f"ok {url}")
+    if not api_only:  # an API-only backend serves no web UI at /
+        url = base + "/"
+        ctype, _ = fetch(url)
+        if "text/html" not in ctype.lower():
+            raise Failure(url, f"Content-Type is {ctype!r}, expected text/html")
+        print(f"ok {url}")
 
     url = base + "/api/meta"
     meta = fetch_json(url)
@@ -211,11 +217,14 @@ def run(base: str, allow_no_events: bool = False) -> None:
     print(f"ok {url}")
 
 
-USAGE = "usage: python infra/smoke.py <base-url> [--upload] [--upload-file <recording>]"
+USAGE = "usage: python infra/smoke.py <base-url> [--api-only] [--upload] [--upload-file <recording>]"
 
 
 def main(argv: list) -> int:
     args, upload, files = argv[1:], False, []
+    api_only = "--api-only" in args
+    if api_only:
+        args.remove("--api-only")
     while "--upload-file" in args:
         i = args.index("--upload-file")
         if i + 1 >= len(args) or not Path(args[i + 1]).is_file():
@@ -233,7 +242,7 @@ def main(argv: list) -> int:
     try:
         # Before the uploads, while the default is still the recording with events, so the
         # event, raw and track checks run. An empty database has none: skip them then.
-        run(base, allow_no_events=upload or bool(files))
+        run(base, allow_no_events=upload or bool(files), api_only=api_only)
         if upload:
             run_upload(base)
         for path in files:  # a big recording: an hour for upload and processing each

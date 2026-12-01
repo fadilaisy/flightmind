@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Real API contract check",
+  "description": "When a services/intel/real_api file is saved, check its responses against contracts/openapi.yaml.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["services/intel/real_api/**"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Check only the saved file against contracts/openapi.yaml. For each response it builds, find the path and the matching response schema in the contract. Report any field the response adds, drops or renames compared with that schema, and any status code it returns that the contract does not list for that path. Give one line per finding with the file, line and what differs. If there is no finding, say nothing and change nothing. Never edit any file."
+  }
+}

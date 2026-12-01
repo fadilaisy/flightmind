@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "name": "Intel API tests",
+  "description": "When a real API, mock API or agent Python file (or serve.py) is saved, run the services/intel tests from services/intel. Pytest exit code 5 (no tests collected) is not a failure; database tests skip without FLIGHTMIND_TEST_DSN.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "services/intel/real_api/**/*.py",
+      "services/intel/mock_api/**/*.py",
+      "services/intel/agent/**/*.py",
+      "services/intel/serve.py"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "python -c \"import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'pytest', '-q'], cwd='services/intel'); sys.exit(0 if r.returncode in (0, 5) else r.returncode)\""
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Commit conventions",
+  "description": "Run by hand before pushing: report commits on this branch that break the team's commit conventions. Changes nothing.",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Run `git log --format='%H%n%B%n----' origin/main..HEAD` and change nothing (no edits, no amend, no rebase). For each commit report: (1) no `Kiro:` trailer on the last line, or a trailer that is not one of `Kiro: spec <spec>/<task>`, `Kiro: vibe`, `Kiro: hook`, `Kiro: none` (see .gitmessage); (2) a message body that names an AI tool or model (for example Kiro, Claude, Claude Code, ChatGPT, Copilot, Gemini, Opus, Haiku) or says it was generated or written by one, outside the trailer; the team rule is to describe the change only, and the trailer and KIRO.md are the only places tool use is recorded; (3) for a `Kiro: spec` or `Kiro: vibe` commit, no row in KIRO.md for that work (match the spec/task, or the Jira key or topic and date for vibe). Merge commits made by GitHub are exempt from (1). Write one line per finding as `<short hash> <subject>: <problem>`. If there are no findings, write exactly `all commits follow the conventions`. If there are no commits ahead of origin/main, say so."
+  }
+}

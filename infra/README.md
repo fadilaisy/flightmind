@@ -157,6 +157,56 @@ Checked on 2026-11-26 in a Chromium 156 browser against the local image: the pag
 `/api/meta`, `/api/events`, `/api/events/<id>` and `/api/raw/<raw_ref>` on its own origin, all 200,
 and reloading on `/?tab=records` and `/?tab=events` worked. Not yet checked on the Vercel URL.
 
+## Backend on Railway (BUG-001/002/006)
+
+The public demo is the Vercel web UI talking to a backend on Railway. The backend image is
+`services/intel/Dockerfile`: the real API (`FLIGHTMIND_API_APP=real_api.app:app`), the
+`flightmind_pipeline` package and the Croatia Control ASTERIX decoder, built from the pinned tag
+v2.8.10 by `services/pipeline/scripts/build_asterix.sh`. The decoder is GPL-3.0-or-later; its
+source is not in this repo, and its `COPYING` is in the image at `/opt/asterix/COPYING`. Uploads
+go to `/data/uploads` and reports to `/data/reports`, on the Railway volume, so they survive a
+redeploy. The image serves the API only; it has no web UI at `/`. Spec:
+`.kiro/specs/backend-deploy/`.
+
+Build it locally from the repo root (the decoder is cloned and compiled, so the first build takes
+a few minutes):
+
+```bash
+docker build -f services/intel/Dockerfile -t flightmind-api .
+```
+
+### What lives in Railway, not in the repo
+
+There is no `railway.json` or `railway.toml`; these are set in the Railway dashboard.
+
+| Setting | Value |
+| --- | --- |
+| Dockerfile path | `services/intel/Dockerfile` |
+| Build context | the repo root |
+| Volume | mounted at `/data` |
+| `RAILWAY_RUN_UID` | `0`. Railway mounts a volume owned by root, so the image's user (uid 10001) cannot write to `/data`; this variable runs the container as root on Railway. Without a volume it is not needed |
+| `FLIGHTMIND_DSN` | the Postgres connection string (TimescaleDB and pgvector, loaded with `infra/db/init/00_extensions.sql` and `contracts/schema.sql`) |
+| `FLIGHTMIND_CORS_ORIGINS` | the Vercel origin, e.g. `https://<name>.vercel.app` |
+| `ANTHROPIC_API_KEY` | set by the project owner in the dashboard only; never in the repo |
+| `FLIGHTMIND_DEFAULT_RECORDING` | optional: the recording the app opens when a request names none |
+| Replicas | one. The upload worker lives in the process; a second process would fail the first one's jobs on start |
+
+`PORT` is set by Railway; the image listens on it (8000 when unset).
+
+### Redeploy and check
+
+1. Redeploy the service in Railway.
+2. `python infra/smoke.py https://<backend>.up.railway.app --api-only --upload`. `--api-only` skips
+   the check that `/` is a web page. Exit 0 means the fixture upload reached `ready` on the
+   backend, so the decoder and the pipeline work there.
+3. Re-upload the demo recording from the Vercel site (the smoke upload is only the 500-record
+   fixture). Then set `FLIGHTMIND_DEFAULT_RECORDING` to its id if the demo should open it.
+
+Checked on 2026-11-30 on Zahran's PC against the local image (not on Railway): image 284 MB,
+user 10001, decoder 2.8.10; `smoke.py --api-only --upload` passed and the fixture reached `ready`
+2.1 s after the upload; after `docker restart` the upload was still `ready` and its file was still
+under `/data/uploads` on the named volume.
+
 ## Run the full app with upload (SCRUM-65)
 
 The real API with upload runs on one Windows PC, exposed with a Cloudflare quick tunnel. Nothing

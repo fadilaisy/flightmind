@@ -217,6 +217,8 @@ export const STR = {
   noValue: "\u2013",
   actionFollow: "Follow",
   actionDetails: "Details",
+  failedShow: (n: number) => (n === 1 ? "Show 1 failed upload" : `Show ${n} failed uploads`),
+  failedHide: "Hide failed uploads",
   eventsOne: "1 event",
   eventsMany: "events",
   recordsWord: "records",

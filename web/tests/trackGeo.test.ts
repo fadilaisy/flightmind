@@ -1,5 +1,5 @@
-﻿import { describe, expect, it } from "vitest";
-import { trackFitBounds, trackLine, trackPoints, windowBounds } from "../src/domain/trackGeo";
+import { describe, expect, it } from "vitest";
+import { fitBoundsFor, runwayNearTrack, trackFitBounds, trackLine, trackPoints, windowBounds } from "../src/domain/trackGeo";
 import type { FlightEvent } from "../src/api/types";
 
 const event: FlightEvent = {
@@ -39,5 +39,24 @@ describe("trackGeo", () => {
     const rw = { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[106.55, -6.3], [106.66, -6.12]] } }] } as const;
     expect(trackFitBounds(pts, rw as never)).toEqual([[106.55, -6.3], [106.7, -6.1]]);
     expect(trackFitBounds([], rw as never)).toBeNull();
+  });
+
+  const rwFar = { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[106.55, -6.3], [106.66, -6.12]] } }] } as never;
+  const palembang = [
+    { ts: "2026-10-13T08:00:00Z", lat: -2.9, lon: 104.7, alt_ft: 9000, raw_ref: "r:0" },
+    { ts: "2026-10-13T08:00:20Z", lat: -2.8, lon: 104.8, alt_ft: 9000, raw_ref: "r:2" },
+  ];
+  it("leaves the runway out when it is more than 50 km from the track", () => {
+    expect(runwayNearTrack(palembang, rwFar)).toBe(false);
+    expect(trackFitBounds(palembang, rwFar)).toEqual([[104.7, -2.9], [104.8, -2.8]]);
+  });
+  it("keeps the runway when the track passes within 50 km", () => {
+    expect(runwayNearTrack(pts, rwFar)).toBe(true);
+    expect(runwayNearTrack(pts, rwFar, 0.1)).toBe(false);
+  });
+  it("picks the flagged window or the whole track by mode", () => {
+    expect(fitBoundsFor("window", pts, event, rwFar)).toEqual(windowBounds(pts, event));
+    expect(fitBoundsFor("track", pts, event, rwFar)).toEqual(trackFitBounds(pts, rwFar));
+    expect(fitBoundsFor("window", pts, event, rwFar)).not.toEqual(fitBoundsFor("track", pts, event, rwFar));
   });
 });

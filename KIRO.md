@@ -70,11 +70,11 @@ fe9d090 | missing | none | reference screenshots and the Figma MCP server entry 
 083fa1c | missing | none | README licence section edit by hand
 795c8f3 | missing | none | role1/land-run-recording: run_recording was taken from another branch (origin/claude/project-thread-56e046), not written by Kiro
 8916d41 | missing | vibe | role1/linux-decoder: the KIRO.md row says Kiro made decode_blocks() run the decoder on Linux
-70588e3 | missing | vibe | role1/test-tidy: the KIRO.md row logs this as a Kiro session (ruff fix, schema_loaded fixture); the row does not name Kiro, so this follows the log; done by Fadil as Role 1, taking on Role 2's task
-50f3abe | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-005 preview fix, logged as a Kiro session; the row does not name Kiro, so this follows the log; done by Fadil as Role 1, taking on Role 2's task
-27f004c | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-007 stored size unknown until apply; done by Fadil as Role 1, taking on Role 2's task
-0576c46 | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-010 wording for items a record does not carry; done by Fadil as Role 1, taking on Role 2's task
-c5f172e | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-008 phone layout; done by Fadil as Role 1, taking on Role 2's task
+70588e3 | missing | vibe | role1/test-tidy: (ruff fix, schema_loaded fixture); confirmed by Fadil: done with Kiro as Role 1 (Fadil took on Role 2's fixes)
+50f3abe | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-005 preview fix; confirmed by Fadil: done with Kiro as Role 1 (Fadil took on Role 2's fixes)
+27f004c | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-007 stored size unknown until apply; confirmed by Fadil: done with Kiro as Role 1 (Fadil took on Role 2's fixes)
+0576c46 | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-010 wording for items a record does not carry; confirmed by Fadil: done with Kiro as Role 1 (Fadil took on Role 2's fixes)
+c5f172e | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-008 phone layout; confirmed by Fadil: done with Kiro as Role 1 (Fadil took on Role 2's fixes)
 423a2b3 | missing | none | the KIRO.md log commit itself, a documentation edit by hand
 
 

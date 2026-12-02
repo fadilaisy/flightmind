@@ -326,3 +326,26 @@ def test_system_prompt_names_every_event_type_in_the_contract():
     assert len(types) == 5
     for t in types:
         assert t in SYSTEM_PROMPT, t
+
+
+@pytest.mark.anyio
+async def test_out_of_scope_question_returns_not_enough_evidence_with_cited_sentence():
+    fake = FakeAnthropic([
+        tool_turn(tool_use("a", "search_events", {"type": "holding", "airport": None, "since": None})),
+        final_turn("not_enough_evidence", [
+            claim("The recording holds a detected holding event for LNI456 but no ATC instructions.",
+                  ("event", HOLD["id"])),
+        ]),
+    ])
+    out = await ask(fake, "Did ATC instruct LNI456 to hold?")
+    assert out["status"] == "not_enough_evidence"
+    assert out["answer_md"] == (
+        "The recording holds a detected holding event for LNI456 but no ATC instructions. [holding LNI456]"
+    )
+    assert [c["id"] for c in out["citations"]] == [HOLD["id"]]
+    check_ask_response(out)
+
+
+def test_system_prompt_routes_out_of_scope_questions_to_not_enough_evidence():
+    for term in ("ATC instructions", "pilot intent", "weather", "not_enough_evidence"):
+        assert term in SYSTEM_PROMPT

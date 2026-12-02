@@ -51,8 +51,9 @@ class EvidenceSet:
 
     def render(self, final: Any, tool_calls: Optional[list] = None) -> dict:
         """Turn the model's structured answer into an AskResponse dict."""
-        if not isinstance(final, dict) or final.get("status") != "ok":
+        if not isinstance(final, dict) or final.get("status") not in ("ok", "not_enough_evidence"):
             return not_enough(tool_calls)
+        status = final["status"]
         claims = final.get("claims")
         if not isinstance(claims, list):
             return not_enough(tool_calls)
@@ -92,5 +93,6 @@ class EvidenceSet:
             "answer_md": "\n".join(lines),
             "citations": citations,
             "tool_calls": list(tool_calls or []),
-            "status": "ok",
+            # A not_enough_evidence answer may keep one cited sentence on what the data does hold.
+            "status": status,
         }

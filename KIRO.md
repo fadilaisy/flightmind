@@ -63,6 +63,19 @@ ce2a636 | none | vibe | Kiro chat session wrote it, see docs/kiro/sessions/2026-
 1b1d747 | none | vibe | Kiro chat session wrote it, see docs/kiro/sessions/2026-11-14-scrum-31-32-chat.md
 e8d5d4d | none | vibe | Kiro chat session wrote it, see docs/kiro/sessions/2026-11-14-scrum-31-32-chat.md
 2766b21 | spec scrum-19/1-4 | none | hook and agent files typed by hand from setup-prompts.md, not generated from the spec; see the SCRUM-19 line above
+c170f6a | missing | none | initial commit, not made with Kiro
+7d3bf31 | missing | none | README roles and contracts edit by hand, no Kiro log row
+fe9d090 | missing | none | reference screenshots and the Figma MCP server entry added by hand, no Kiro log row
+6dffc91 | missing | none | Figma design context and assets saved for reference, no Kiro log row for this commit
+083fa1c | missing | none | README licence section edit by hand
+795c8f3 | missing | none | role2/land-run-recording: run_recording was taken from another branch (origin/claude/project-thread-56e046), not written by Kiro
+8916d41 | missing | vibe | role2/linux-decoder: the KIRO.md row says Kiro made decode_blocks() run the decoder on Linux
+70588e3 | missing | vibe | role2/test-tidy: the KIRO.md row logs this as a Kiro session (ruff fix, schema_loaded fixture); the row does not name Kiro, so this follows the log
+50f3abe | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-005 preview fix, logged as a Kiro session; the row does not name Kiro, so this follows the log
+27f004c | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-007 stored size unknown until apply
+0576c46 | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-010 wording for items a record does not carry
+c5f172e | missing | vibe | qa-fixes/BUG-005-007-008-010: BUG-008 phone layout
+423a2b3 | missing | none | the KIRO.md log commit itself, a documentation edit by hand
 
 
 ### Sunday review 2026-11-22 (SCRUM-43)

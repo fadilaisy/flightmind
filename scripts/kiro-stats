@@ -23,10 +23,13 @@ echo "steering_files=$steering"
 echo "custom_agents=$agents"
 echo "kiro_md_entries=$kiro_md_lines"
 echo "commits_total=$(count git -C "$ROOT" rev-list HEAD)"
-TYPES="spec vibe hook none"
-for t in $TYPES; do
+TYPES="spec vibe hook none missing"
+for t in spec vibe hook none; do
   eval "n_$t=$(count git -C "$ROOT" log --format=%H --grep="^Kiro: $t")"
 done
+# A non-merge commit with no Kiro: trailer counts as "missing". A correction can move it.
+n_missing=$({ git -C "$ROOT" log --no-merges --format='%H%x09%(trailers:key=Kiro,valueonly,separator=%x2C)' 2>/dev/null || true; } \
+  | awk -F'\t' 'length($1)==40 && $2=="" {n++} END {print n+0}')
 
 # Apply the "## Trailer corrections" section of KIRO.md. Each line is
 # "sha | was | now | reason". A correction moves one commit from "was" to "now",
@@ -37,6 +40,10 @@ while IFS='|' read -r sha was now _; do
   [ -n "$sha" ] && [ -n "$was" ] && [ -n "$now" ] || continue
   git -C "$ROOT" cat-file -e "$sha^{commit}" 2>/dev/null || continue
   actual=$(git -C "$ROOT" log -1 --format='%(trailers:key=Kiro,valueonly)' "$sha" | sed -E 's/^ *([a-z]+).*/\1/' | head -n1)
+  if [ -z "$actual" ]; then
+    # No trailer: "missing", but only for a non-merge commit, as that is what n_missing counts.
+    [ -z "$(git -C "$ROOT" rev-list --no-walk --min-parents=2 "$sha")" ] && actual=missing
+  fi
   [ "$actual" = "$was" ] || continue
   eval "n_$was=\$((n_$was - 1))"
   eval "n_$now=\$((n_$now + 1))"

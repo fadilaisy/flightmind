@@ -212,11 +212,11 @@ export function EventPanel({ api, event, state, points, onSetState, onOpenRecord
             </form>
             {error && <p role="alert">{error}</p>}
             {answer && answer.status === "not_enough_evidence" && <p>{STR.notEnoughEvidence}</p>}
-            {answer && answer.status === "ok" && (
+            {answer && (answer.status === "ok" || (answer.status === "not_enough_evidence" && answer.answer_md)) && (
               <div style={{ marginTop: 8 }}>
                 <div style={{ whiteSpace: "pre-wrap" }}>{answer.answer_md}</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
-                  {answer.citations.map((c) => (
+                  {(answer.citations ?? []).map((c) => (
                     <CitationChip key={`${c.kind}:${c.id}`} citation={c} onOpenRecord={onOpenRecord} onOpenEvent={onOpenEvent} />
                   ))}
                 </div>

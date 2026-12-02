@@ -83,11 +83,8 @@ export function App() {
     } else {
       api
         .listRecordings()
-        .then((list) => {
-          const ready = list.find((r) => r.status === "ready");
-          if (ready) navigate({ recording: ready.id }, "replace");
-          else set({ kind: "load", follow: null });
-        })
+        // No recording in the URL: show the Load page (choose phase), never an arbitrary recording.
+        .then(() => set({ kind: "load", follow: null }))
         .catch((e: Error) => {
           // A server without the recordings API still serves one fixed recording.
           if (e instanceof ApiError && (e.status === 404 || e.status === 405)) set({ kind: "ready", recording: null });

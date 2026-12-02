@@ -11,7 +11,7 @@ import { StateBox } from "../components/StateBox";
 import { derive } from "../domain/derive";
 import { KEPT_COLOR, SCRUB_RING, windowColor } from "../domain/mapColors";
 import { clockZ, pointLine } from "../domain/pointText";
-import { trackFitBounds, trackLine, trackPoints, windowBounds, windowLine } from "../domain/trackGeo";
+import { fitBoundsFor, trackLine, trackPoints, windowLine, type FitMode } from "../domain/trackGeo";
 import runwayText from "../geo/wiii-runway.geojson?raw";
 import { STR } from "../strings";
 
@@ -25,8 +25,6 @@ interface Props {
 }
 
 const runway = JSON.parse(runwayText) as FeatureCollection;
-// The first load shows the whole track; later events zoom to their flagged window. Module scope, because the map remounts while a track loads.
-let fittedOnce = false;
 setWorkerUrl(new URL(workerUrl, window.location.href).href);
 const EMPTY: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
@@ -49,6 +47,9 @@ export function MapView({ points, event, scrubTs, onOpenRecord }: Props) {
   const openRef = useRef(onOpenRecord);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  // The fit choice belongs to one event; a different event starts on its flagged window.
+  const [fitChoice, setFitChoice] = useState<{ id: string; mode: FitMode }>({ id: event.id, mode: "window" });
+  const fit: FitMode = fitChoice.id === event.id ? fitChoice.mode : "window";
   const rates = useMemo(() => derive(points).verticalRateFpm, [points]);
   pointsRef.current = points;
   ratesRef.current = rates;
@@ -192,13 +193,16 @@ export function MapView({ points, event, scrubTs, onOpenRecord }: Props) {
     m.setPaintProperty("halo", "line-color", wc);
     m.setPaintProperty("windowline", "line-color", wc);
     m.setPaintProperty("points", "circle-stroke-color", ["match", ["get", "style"], "kept", KEPT_COLOR, wc]);
-    const first = !fittedOnce;
-    fittedOnce = true;
-    // First load shows the whole track and the runway; selecting another event zooms to its window.
-    const b = first ? trackFitBounds(points, runway) : windowBounds(points, event);
+  }, [ready, points, event]);
+
+  // Fit the map: the flagged window by default, the whole track on request.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    const b = fitBoundsFor(fit, points, event, runway);
     m.resize();
     if (b) m.fitBounds(b, { padding: 50, maxZoom: 14, duration: 0 });
-  }, [ready, points, event]);
+  }, [ready, points, event, fit]);
 
   // The marker follows scrubTs.
   useEffect(() => {
@@ -222,6 +226,13 @@ export function MapView({ points, event, scrubTs, onOpenRecord }: Props) {
       <div ref={box} className="mapbox" />
       <span className="maplabel l">{STR.mapCaption}</span>
       <span className="maplabel r">{STR.mapHintFigma}</span>
+      <div className="fitbar" role="group" aria-label={STR.mapFitLabel}>
+        {(["track", "window"] as const).map((m) => (
+          <button key={m} type="button" aria-pressed={fit === m} onClick={() => setFitChoice({ id: event.id, mode: m })}>
+            {m === "track" ? STR.mapFitTrack : STR.mapFitWindow}
+          </button>
+        ))}
+      </div>
       <NorthArrow />
       <Legend eventType={event.type} />
     </div>

@@ -40,17 +40,22 @@ export interface Track3D {
   /** Points (circles) with altitude; `pointIndex[k]` is the track index of vertex k. */
   pointGeometry: BufferGeometry;
   pointIndex: Int32Array;
+  /** Track indices of the points in the flagged window that have altitude. */
+  windowIndex: Int32Array;
   /** Segments between consecutive points that both have altitude. */
   lineGeometry: LineSegmentsGeometry;
   /** Only the segments inside the flagged window, drawn wider and soft behind the line. */
   glowGeometry: LineSegmentsGeometry;
-  /** One vertical segment per point, from the point down to the grid. */
+  /** Vertical segments from evenly spaced points down to the grid, at most MAX_DROP_LINES. */
   dropGeometry: BufferGeometry;
   /** The track projected on the grid (dashed). */
   groundGeometry: BufferGeometry;
   /** [x, z] of a lon, lat pair. */
   toXZ: (lon: number, lat: number) => [number, number];
 }
+
+/** Most drop lines drawn. More read as a curtain. */
+export const MAX_DROP_LINES = 60;
 
 /** Largest of 1, 2, 3, 5, 10, 20, 50 that keeps the track at about 45 percent of the ground width. */
 export function chooseExaggeration(extentM: number, maxAltM: number): number {
@@ -137,8 +142,9 @@ export function buildTrack3D(
   const pointIndex = new Int32Array(withAlt);
   const pPos = new Float32Array(withAlt * 3);
   const pCol = new Float32Array(withAlt * 3);
-  const dropPos = new Float32Array(withAlt * 6);
-  const dropCol = new Float32Array(withAlt * 6);
+  const dropN = Math.min(withAlt, MAX_DROP_LINES);
+  const dropPos = new Float32Array(dropN * 6);
+  const dropCol = new Float32Array(dropN * 6);
   const color = (hex: string): [number, number, number] => [
     parseInt(hex.slice(1, 3), 16) / 255,
     parseInt(hex.slice(3, 5), 16) / 255,
@@ -149,22 +155,28 @@ export function buildTrack3D(
   const dropKept = color(LINE_KEPT);
   const dropFlagged = color(LINE_FLAGGED);
   let k = 0;
+  let d = 0;
+  const windowIdx: number[] = [];
   for (let i = 0; i < n; i++) {
     if (!hasAlt[i]) continue;
     const c = styleRgb[styleOf[i]];
     pointIndex[k] = i;
     pPos.set(world.subarray(i * 3, i * 3 + 3), k * 3);
     pCol.set(c, k * 3);
-    // Drop line: thin, pale. Flagged-window points drop in amber.
-    const dc = inside[i] ? dropFlagged : dropKept;
-    dropPos.set(world.subarray(i * 3, i * 3 + 3), k * 6);
-    dropPos[k * 6 + 3] = world[i * 3];
-    dropPos[k * 6 + 4] = 0;
-    dropPos[k * 6 + 5] = world[i * 3 + 2];
-    for (let s = 0; s < 2; s++) {
-      dropCol[k * 6 + s * 3] = dc[0];
-      dropCol[k * 6 + s * 3 + 1] = dc[1];
-      dropCol[k * 6 + s * 3 + 2] = dc[2];
+    if (styleOf[i] > 0) windowIdx.push(i);
+    // Drop line on an evenly spaced subset: thin, pale. Flagged-window points drop in amber.
+    if (d < dropN && k === Math.floor((d * withAlt) / dropN)) {
+      const dc = inside[i] ? dropFlagged : dropKept;
+      dropPos.set(world.subarray(i * 3, i * 3 + 3), d * 6);
+      dropPos[d * 6 + 3] = world[i * 3];
+      dropPos[d * 6 + 4] = 0;
+      dropPos[d * 6 + 5] = world[i * 3 + 2];
+      for (let s = 0; s < 2; s++) {
+        dropCol[d * 6 + s * 3] = dc[0];
+        dropCol[d * 6 + s * 3 + 1] = dc[1];
+        dropCol[d * 6 + s * 3 + 2] = dc[2];
+      }
+      d++;
     }
     k++;
   }
@@ -235,6 +247,7 @@ export function buildTrack3D(
     hasAlt,
     pointGeometry,
     pointIndex,
+    windowIndex: Int32Array.from(windowIdx),
     lineGeometry,
     glowGeometry,
     dropGeometry,
@@ -272,6 +285,54 @@ export interface Frame {
  * it lies within three quarters of the track's size from the track. Padding is 18 percent.
  */
 export function frameTrack(t: Track3D, runwayXZ: [number, number][] = []): Frame {
+  return frameBox(t, runwayXZ, false);
+}
+
+/**
+ * The sphere around the flagged window: its points and their ground shadows. Falls back to frameTrack
+ * when no point with altitude is inside the window.
+ */
+export function frameWindow(t: Track3D): Frame {
+  return t.windowIndex.length > 0 ? frameBox(t, [], true) : frameTrack(t);
+}
+
+export interface AxisPlacement {
+  x: number;
+  z: number;
+  /** Height in scene units. */
+  height: number;
+  /** Top of the axis in ft, a multiple of tickStepFt. */
+  maxFt: number;
+}
+
+/**
+ * Where the altitude axis stands. For the whole track it is the track's own axis. For the flagged window it
+ * stands just south-west of the window and rises only to the tick above the window's highest point, so the
+ * window stays large and the axis and its labels stay in frame. Falls back to the track axis when the window
+ * is empty.
+ */
+export function axisFor(t: Track3D, windowOnly: boolean): AxisPlacement {
+  const whole = { x: t.axisX, z: t.axisZ, height: t.axisHeight, maxFt: t.maxAltFt };
+  if (!windowOnly || t.windowIndex.length === 0) return whole;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let maxY = 0;
+  for (const i of t.windowIndex) {
+    minX = Math.min(minX, t.world[i * 3]);
+    maxX = Math.max(maxX, t.world[i * 3]);
+    minZ = Math.min(minZ, t.world[i * 3 + 2]);
+    maxZ = Math.max(maxZ, t.world[i * 3 + 2]);
+    maxY = Math.max(maxY, t.world[i * 3 + 1]);
+  }
+  const pad = Math.max(t.gridStep * 0.25, Math.max(maxX - minX, maxZ - minZ) * 0.1);
+  const mPerFt = t.maxAltFt > 0 ? t.axisHeight / t.maxAltFt : 0;
+  const topFt = mPerFt > 0 ? Math.min(t.maxAltFt, Math.ceil(maxY / mPerFt / t.tickStepFt) * t.tickStepFt || t.tickStepFt) : t.maxAltFt;
+  return { x: minX - pad, z: maxZ + pad, height: topFt * mPerFt, maxFt: topFt };
+}
+
+function frameBox(t: Track3D, runwayXZ: [number, number][], windowOnly: boolean): Frame {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   const add = (x: number, y: number, z: number) => {
@@ -283,18 +344,26 @@ export function frameTrack(t: Track3D, runwayXZ: [number, number][] = []): Frame
     max[2] = Math.max(max[2], z);
   };
   const n = t.hasAlt.length;
-  for (let i = 0; i < n; i++) add(t.world[i * 3], t.world[i * 3 + 1], t.world[i * 3 + 2]);
-  if (n === 0) add(0, 0, 0);
+  if (windowOnly) {
+    for (const i of t.windowIndex) {
+      add(t.world[i * 3], t.world[i * 3 + 1], t.world[i * 3 + 2]);
+      add(t.world[i * 3], 0, t.world[i * 3 + 2]);
+    }
+  } else {
+    for (let i = 0; i < n; i++) add(t.world[i * 3], t.world[i * 3 + 1], t.world[i * 3 + 2]);
+    if (n === 0) add(0, 0, 0);
+  }
   const span = Math.max(max[0] - min[0], max[2] - min[2], 1);
   for (const [x, z] of runwayXZ) {
     const dx = Math.max(min[0] - x, 0, x - max[0]);
     const dz = Math.max(min[2] - z, 0, z - max[2]);
     if (Math.hypot(dx, dz) <= span * 0.75) add(x, 0, z);
   }
-  add(t.axisX, 0, t.axisZ);
-  add(t.axisX, t.axisHeight, t.axisZ);
+  const ax = axisFor(t, windowOnly);
+  add(ax.x, 0, ax.z);
+  add(ax.x, ax.height, ax.z);
   // Room on the left of the axis for the tick labels and ALT.
-  add(t.axisX - span * 0.12, 0, t.axisZ);
+  add(ax.x - span * 0.12, 0, ax.z);
   const center: [number, number, number] = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
   const diag = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
   return { center, radius: Math.max((diag / 2) * 1.18, 50), min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };

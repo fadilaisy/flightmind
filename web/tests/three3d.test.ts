@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildTrack3D, chooseExaggeration, formatAltTick } from "../src/domain/track3d";
+import { buildTrack3D, chooseExaggeration, formatAltTick, MAX_DROP_LINES } from "../src/domain/track3d";
+import { runwayNearTrack } from "../src/domain/trackGeo";
+import runwayText from "../src/geo/wiii-runway.geojson?raw";
 import { makeTrack } from "./helpers/makeTrack";
 
 const event = {
@@ -40,6 +42,14 @@ describe("track3d", () => {
     expect(t.lineGeometry.attributes.instanceStart.count).toBe(2);
   });
 
+  it("draws at most about 60 drop lines", () => {
+    const t = buildTrack3D(makeTrack(5000), event);
+    expect(t.dropGeometry.getAttribute("position").count).toBeLessThanOrEqual(MAX_DROP_LINES * 2);
+    expect(t.dropGeometry.getAttribute("position").count).toBeGreaterThan(0);
+    const few = buildTrack3D(makeTrack(10).map((p) => ({ ...p, alt_ft: 1000 })), event);
+    expect(few.dropGeometry.getAttribute("position").count).toBe(20);
+  });
+
   it("formats altitude ticks in ft", () => {
     expect(formatAltTick(0)).toBe("0 ft");
     expect(formatAltTick(2000)).toBe("2k ft");
@@ -68,5 +78,48 @@ describe("framing", () => {
     expect(far.radius).toBeCloseTo(base.radius, 5);
     const near = frameTrack(t, [[t.world[0] + 400, t.world[2] - 400]]);
     expect(near.radius).toBeGreaterThanOrEqual(base.radius);
+  });
+});
+
+describe("runway and window rules", () => {
+  const runway = JSON.parse(runwayText);
+  it("draws the WIII runway only when the track is within 50 km", () => {
+    const near = makeTrack(50); // near Jakarta
+    const far = near.map((p) => ({ ...p, lat: p.lat + 3.5 })); // about 390 km away
+    expect(runwayNearTrack(near, runway)).toBe(true);
+    expect(runwayNearTrack(far, runway)).toBe(false);
+  });
+
+  it("frames the flagged window before the whole track", async () => {
+    const { frameTrack, frameWindow } = await import("../src/domain/track3d");
+    const t = buildTrack3D(makeTrack(2000), event);
+    expect(t.windowIndex.length).toBeGreaterThan(0);
+    expect(frameWindow(t).radius).toBeLessThan(frameTrack(t).radius);
+  });
+
+  it("keeps the altitude axis and its label room inside the flagged-window frame", async () => {
+    const { frameWindow, axisFor } = await import("../src/domain/track3d");
+    const t = buildTrack3D(makeTrack(2000), event);
+    expect(t.windowIndex.length).toBeGreaterThan(0);
+    const f = frameWindow(t);
+    const ax = axisFor(t, true);
+    const inBox = (x: number, y: number, z: number) =>
+      x >= f.min[0] && x <= f.max[0] && y >= f.min[1] && y <= f.max[1] && z >= f.min[2] && z <= f.max[2];
+    expect(inBox(ax.x, 0, ax.z)).toBe(true);
+    expect(inBox(ax.x, ax.height, ax.z)).toBe(true);
+    expect(ax.x - f.min[0]).toBeGreaterThan(0); // not on the edge: room for the tick labels
+    for (const i of t.windowIndex) expect(inBox(t.world[i * 3], t.world[i * 3 + 1], t.world[i * 3 + 2])).toBe(true);
+    // The axis stands next to the window, not at the far corner of the whole track.
+    expect(ax.height).toBeLessThanOrEqual(t.axisHeight);
+    expect(ax.maxFt % t.tickStepFt).toBe(0);
+  });
+
+  it("uses the track axis for the whole-track frame and when no point is flagged", async () => {
+    const { axisFor } = await import("../src/domain/track3d");
+    const t = buildTrack3D(makeTrack(200), event);
+    expect(axisFor(t, false)).toEqual({ x: t.axisX, z: t.axisZ, height: t.axisHeight, maxFt: t.maxAltFt });
+    const none = buildTrack3D(makeTrack(200), { ...event, start_ts: "2000-01-01T00:00:00Z", end_ts: "2000-01-01T00:01:00Z" });
+    expect(none.windowIndex.length).toBe(0);
+    expect(axisFor(none, true).x).toBe(none.axisX);
   });
 });

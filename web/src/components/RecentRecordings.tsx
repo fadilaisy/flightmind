@@ -21,6 +21,7 @@ interface Props {
 export function RecentRecordings({ api, onOpen, onFollow }: Props) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [shown, setShown] = useState<string | null>(null);
+  const [showFailed, setShowFailed] = useState(false);
   const fetchList = useCallback(() => {
     setLoad({ status: "loading" });
     api
@@ -45,18 +46,29 @@ export function RecentRecordings({ api, onOpen, onFollow }: Props) {
         </StateBox>
       )}
       {load.status === "ready" && load.list.length === 0 && <StateBox kind="empty" title={STR.recentEmpty} />}
-      {load.status === "ready" && load.list.length > 0 && (
-        <ul className="recent">
-          {[...load.list]
-            .sort((a, b) => b.created_at.localeCompare(a.created_at))
-            .slice(0, MAX_ROWS)
-            .map((r) => (
-              <li key={r.id}>
-                <Row r={r} open={shown === r.id} onOpen={onOpen} onFollow={onFollow} onToggle={() => setShown(shown === r.id ? null : r.id)} />
-              </li>
-            ))}
-        </ul>
-      )}
+      {load.status === "ready" && load.list.length > 0 && (() => {
+        const sorted = [...load.list].sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const failed = sorted.filter((r) => r.status === "failed");
+        const rows = [...sorted.filter((r) => r.status !== "failed").slice(0, MAX_ROWS), ...(showFailed ? failed : [])];
+        return (
+          <>
+            {rows.length > 0 && (
+              <ul className="recent">
+                {rows.map((r) => (
+                  <li key={r.id}>
+                    <Row r={r} open={shown === r.id} onOpen={onOpen} onFollow={onFollow} onToggle={() => setShown(shown === r.id ? null : r.id)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {failed.length > 0 && (
+              <button type="button" className="recent-failed-toggle" aria-expanded={showFailed} onClick={() => setShowFailed(!showFailed)}>
+                {showFailed ? STR.failedHide : STR.failedShow(failed.length)}
+              </button>
+            )}
+          </>
+        );
+      })()}
     </section>
   );
 }

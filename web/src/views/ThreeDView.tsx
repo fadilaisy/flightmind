@@ -25,12 +25,14 @@ import type { FlightEvent, Track } from "../api/types";
 import { StateBox } from "../components/StateBox";
 import { formatPoint } from "../domain/format";
 import { runwayNearTrack } from "../domain/trackGeo";
-import { buildTrack3D, disposeTrack3D, fitDistance, formatAltTick, frameWindow, LINE_FLAGGED, LINE_KEPT, type Track3D } from "../domain/track3d";
+import { buildTrack3D, disposeTrack3D, axisFor, fitDistance, formatAltTick, frameTrack, frameWindow, LINE_FLAGGED, LINE_KEPT, type Track3D } from "../domain/track3d";
 import { styleColor } from "../domain/pointStyle";
 import runwayText from "../geo/wiii-runway.geojson?raw";
 import { STR } from "../strings";
 
 type TrackPoint = Track["points"][number];
+
+type FitMode = "track" | "window";
 
 interface Props {
   points: TrackPoint[];
@@ -81,6 +83,8 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
   const [failed, setFailed] = useState<string | null>(null);
   const [hover, setHover] = useState<{ index: number; x: number; y: number } | null>(null);
   const [factor, setFactor] = useState(1);
+  const [fitChoice, setFitChoice] = useState<{ id: string; mode: FitMode }>({ id: event.id, mode: "window" });
+  const fit: FitMode = fitChoice.id === event.id ? fitChoice.mode : "window";
   const [altLabel, setAltLabel] = useState<{ x: number; y: number } | null>(null);
   scrubRef.current = scrubTs;
   openRef.current = onOpenRecord;
@@ -111,8 +115,10 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
     const camera = new PerspectiveCamera(FOV, 1, 10, t.half * 40);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.maxPolarAngle = Math.PI * 0.495;
-    // Frame the flagged window first; falls back to the whole track when no point is flagged.
-    const frame = frameWindow(t);
+    // Frame the flagged window first (falls back to the whole track when no point is flagged), or the whole track.
+    const windowOnly = fit === "window";
+    const frame = windowOnly ? frameWindow(t) : frameTrack(t, showRunway ? RUNWAY_ENDS : []);
+    const ax = axisFor(t, windowOnly);
     let sized = false;
     function fitCamera(aspect: number) {
       camera.aspect = aspect;
@@ -176,14 +182,14 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
     scene.add(new LineSegments(rwyGeo, rwyMat));
 
     // Altitude axis at the south-west corner, with ticks.
-    const axisX = t.axisX;
-    const axisZ = t.axisZ;
+    const axisX = ax.x;
+    const axisZ = ax.z;
     const axisGeo = own(new BufferGeometry());
-    const axisPos: number[] = [axisX, 0, axisZ, axisX, t.axisHeight, axisZ];
+    const axisPos: number[] = [axisX, 0, axisZ, axisX, ax.height, axisZ];
     const tickLen = t.half * 0.03;
     const ticks: number[] = [];
-    for (let ft = 0; ft <= t.maxAltFt + 1; ft += t.tickStepFt) ticks.push(ft);
-    const mPerFt = t.axisHeight / t.maxAltFt;
+    for (let ft = 0; ft <= ax.maxFt + 1; ft += t.tickStepFt) ticks.push(ft);
+    const mPerFt = t.maxAltFt > 0 ? t.axisHeight / t.maxAltFt : 0;
     for (const ft of ticks) axisPos.push(axisX, ft * mPerFt, axisZ, axisX - tickLen, ft * mPerFt, axisZ);
     axisGeo.setAttribute("position", new Float32BufferAttribute(axisPos, 3));
     scene.add(new LineSegments(axisGeo, own(new LineBasicMaterial({ color: "#525252" }))));
@@ -234,7 +240,7 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
       labels.push({ el: d, at });
     };
     for (const ft of ticks) addLabel(formatAltTick(ft), new Vector3(axisX - tickLen * 1.6, ft * mPerFt, axisZ), "tick");
-    addLabel(STR.threeAlt, new Vector3(axisX, t.axisHeight + t.half * 0.07, axisZ), "axis");
+    addLabel(STR.threeAlt, new Vector3(axisX, ax.height + t.half * 0.07, axisZ), "axis");
     addLabel(STR.threeLon, new Vector3(0, 0, t.half * 1.07), "axis");
     addLabel(STR.threeLat, new Vector3(t.half * 1.07, 0, 0), "axis");
     const rwy = runway.features[0];
@@ -244,7 +250,7 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
       const [x2, z2] = t.toXZ(c[c.length - 1][0], c[c.length - 1][1]);
       addLabel(`WIII ${STR.threeRunway} ${(rwy.properties?.name as string) ?? ""}`.trim(), new Vector3((x1 + x2) / 2, 0, (z1 + z2) / 2 + t.half * 0.06), "rwy");
     }
-    const altAnchor = new Vector3(axisX, t.axisHeight, axisZ);
+    const altAnchor = new Vector3(axisX, ax.height, axisZ);
 
     const tmp = new Vector3();
     function placeLabels() {
@@ -391,7 +397,7 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
       scene3d.current?.dispose();
       scene3d.current = null;
     };
-  }, [points, event]);
+  }, [points, event, fit]);
 
   useEffect(() => {
     scene3d.current?.setScrub(scrubTs);
@@ -411,6 +417,13 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
           {factor}
         </span>
       )}
+      <div className="fitbar" role="group" aria-label={STR.mapFitLabel}>
+        {(["track", "window"] as const).map((m) => (
+          <button key={m} type="button" aria-pressed={fit === m} onClick={() => setFitChoice({ id: event.id, mode: m })}>
+            {m === "track" ? STR.mapFitTrack : STR.mapFitWindow}
+          </button>
+        ))}
+      </div>
       <span className="maphint">{STR.threeHint}</span>
       <div className="legend tdlegend" aria-label={STR.legendLabel}>
         <span>

@@ -96,4 +96,30 @@ describe("runway and window rules", () => {
     expect(t.windowIndex.length).toBeGreaterThan(0);
     expect(frameWindow(t).radius).toBeLessThan(frameTrack(t).radius);
   });
+
+  it("keeps the altitude axis and its label room inside the flagged-window frame", async () => {
+    const { frameWindow, axisFor } = await import("../src/domain/track3d");
+    const t = buildTrack3D(makeTrack(2000), event);
+    expect(t.windowIndex.length).toBeGreaterThan(0);
+    const f = frameWindow(t);
+    const ax = axisFor(t, true);
+    const inBox = (x: number, y: number, z: number) =>
+      x >= f.min[0] && x <= f.max[0] && y >= f.min[1] && y <= f.max[1] && z >= f.min[2] && z <= f.max[2];
+    expect(inBox(ax.x, 0, ax.z)).toBe(true);
+    expect(inBox(ax.x, ax.height, ax.z)).toBe(true);
+    expect(ax.x - f.min[0]).toBeGreaterThan(0); // not on the edge: room for the tick labels
+    for (const i of t.windowIndex) expect(inBox(t.world[i * 3], t.world[i * 3 + 1], t.world[i * 3 + 2])).toBe(true);
+    // The axis stands next to the window, not at the far corner of the whole track.
+    expect(ax.height).toBeLessThanOrEqual(t.axisHeight);
+    expect(ax.maxFt % t.tickStepFt).toBe(0);
+  });
+
+  it("uses the track axis for the whole-track frame and when no point is flagged", async () => {
+    const { axisFor } = await import("../src/domain/track3d");
+    const t = buildTrack3D(makeTrack(200), event);
+    expect(axisFor(t, false)).toEqual({ x: t.axisX, z: t.axisZ, height: t.axisHeight, maxFt: t.maxAltFt });
+    const none = buildTrack3D(makeTrack(200), { ...event, start_ts: "2000-01-01T00:00:00Z", end_ts: "2000-01-01T00:01:00Z" });
+    expect(none.windowIndex.length).toBe(0);
+    expect(axisFor(none, true).x).toBe(none.axisX);
+  });
 });

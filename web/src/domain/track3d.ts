@@ -296,6 +296,42 @@ export function frameWindow(t: Track3D): Frame {
   return t.windowIndex.length > 0 ? frameBox(t, [], true) : frameTrack(t);
 }
 
+export interface AxisPlacement {
+  x: number;
+  z: number;
+  /** Height in scene units. */
+  height: number;
+  /** Top of the axis in ft, a multiple of tickStepFt. */
+  maxFt: number;
+}
+
+/**
+ * Where the altitude axis stands. For the whole track it is the track's own axis. For the flagged window it
+ * stands just south-west of the window and rises only to the tick above the window's highest point, so the
+ * window stays large and the axis and its labels stay in frame. Falls back to the track axis when the window
+ * is empty.
+ */
+export function axisFor(t: Track3D, windowOnly: boolean): AxisPlacement {
+  const whole = { x: t.axisX, z: t.axisZ, height: t.axisHeight, maxFt: t.maxAltFt };
+  if (!windowOnly || t.windowIndex.length === 0) return whole;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let maxY = 0;
+  for (const i of t.windowIndex) {
+    minX = Math.min(minX, t.world[i * 3]);
+    maxX = Math.max(maxX, t.world[i * 3]);
+    minZ = Math.min(minZ, t.world[i * 3 + 2]);
+    maxZ = Math.max(maxZ, t.world[i * 3 + 2]);
+    maxY = Math.max(maxY, t.world[i * 3 + 1]);
+  }
+  const pad = Math.max(t.gridStep * 0.25, Math.max(maxX - minX, maxZ - minZ) * 0.1);
+  const mPerFt = t.maxAltFt > 0 ? t.axisHeight / t.maxAltFt : 0;
+  const topFt = mPerFt > 0 ? Math.min(t.maxAltFt, Math.ceil(maxY / mPerFt / t.tickStepFt) * t.tickStepFt || t.tickStepFt) : t.maxAltFt;
+  return { x: minX - pad, z: maxZ + pad, height: topFt * mPerFt, maxFt: topFt };
+}
+
 function frameBox(t: Track3D, runwayXZ: [number, number][], windowOnly: boolean): Frame {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
@@ -323,12 +359,11 @@ function frameBox(t: Track3D, runwayXZ: [number, number][], windowOnly: boolean)
     const dz = Math.max(min[2] - z, 0, z - max[2]);
     if (Math.hypot(dx, dz) <= span * 0.75) add(x, 0, z);
   }
-  if (!windowOnly) {
-    add(t.axisX, 0, t.axisZ);
-    add(t.axisX, t.axisHeight, t.axisZ);
-    // Room on the left of the axis for the tick labels and ALT.
-    add(t.axisX - span * 0.12, 0, t.axisZ);
-  }
+  const ax = axisFor(t, windowOnly);
+  add(ax.x, 0, ax.z);
+  add(ax.x, ax.height, ax.z);
+  // Room on the left of the axis for the tick labels and ALT.
+  add(ax.x - span * 0.12, 0, ax.z);
   const center: [number, number, number] = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
   const diag = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
   return { center, radius: Math.max((diag / 2) * 1.18, 50), min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };

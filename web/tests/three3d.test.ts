@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildTrack3D, chooseExaggeration, formatAltTick } from "../src/domain/track3d";
+import { buildTrack3D, chooseExaggeration, formatAltTick, MAX_DROP_LINES } from "../src/domain/track3d";
+import { runwayNearTrack } from "../src/domain/trackGeo";
+import runwayText from "../src/geo/wiii-runway.geojson?raw";
 import { makeTrack } from "./helpers/makeTrack";
 
 const event = {
@@ -40,6 +42,14 @@ describe("track3d", () => {
     expect(t.lineGeometry.attributes.instanceStart.count).toBe(2);
   });
 
+  it("draws at most about 60 drop lines", () => {
+    const t = buildTrack3D(makeTrack(5000), event);
+    expect(t.dropGeometry.getAttribute("position").count).toBeLessThanOrEqual(MAX_DROP_LINES * 2);
+    expect(t.dropGeometry.getAttribute("position").count).toBeGreaterThan(0);
+    const few = buildTrack3D(makeTrack(10).map((p) => ({ ...p, alt_ft: 1000 })), event);
+    expect(few.dropGeometry.getAttribute("position").count).toBe(20);
+  });
+
   it("formats altitude ticks in ft", () => {
     expect(formatAltTick(0)).toBe("0 ft");
     expect(formatAltTick(2000)).toBe("2k ft");
@@ -68,5 +78,22 @@ describe("framing", () => {
     expect(far.radius).toBeCloseTo(base.radius, 5);
     const near = frameTrack(t, [[t.world[0] + 400, t.world[2] - 400]]);
     expect(near.radius).toBeGreaterThanOrEqual(base.radius);
+  });
+});
+
+describe("runway and window rules", () => {
+  const runway = JSON.parse(runwayText);
+  it("draws the WIII runway only when the track is within 50 km", () => {
+    const near = makeTrack(50); // near Jakarta
+    const far = near.map((p) => ({ ...p, lat: p.lat + 3.5 })); // about 390 km away
+    expect(runwayNearTrack(near, runway)).toBe(true);
+    expect(runwayNearTrack(far, runway)).toBe(false);
+  });
+
+  it("frames the flagged window before the whole track", async () => {
+    const { frameTrack, frameWindow } = await import("../src/domain/track3d");
+    const t = buildTrack3D(makeTrack(2000), event);
+    expect(t.windowIndex.length).toBeGreaterThan(0);
+    expect(frameWindow(t).radius).toBeLessThan(frameTrack(t).radius);
   });
 });

@@ -24,7 +24,8 @@ import { useEffect, useRef, useState } from "react";
 import type { FlightEvent, Track } from "../api/types";
 import { StateBox } from "../components/StateBox";
 import { formatPoint } from "../domain/format";
-import { buildTrack3D, disposeTrack3D, fitDistance, formatAltTick, frameTrack, LINE_FLAGGED, LINE_KEPT, type Track3D } from "../domain/track3d";
+import { runwayNearTrack } from "../domain/trackGeo";
+import { buildTrack3D, disposeTrack3D, fitDistance, formatAltTick, frameWindow, LINE_FLAGGED, LINE_KEPT, type Track3D } from "../domain/track3d";
 import { styleColor } from "../domain/pointStyle";
 import runwayText from "../geo/wiii-runway.geojson?raw";
 import { STR } from "../strings";
@@ -101,15 +102,17 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
     el.appendChild(renderer.domElement);
     renderer.domElement.style.display = "block";
 
-    const t: Track3D = buildTrack3D(points, event, RUNWAY_ENDS);
+    // The runway is drawn and framed only when it is within 50 km of the track.
+    const showRunway = runwayNearTrack(points, runway);
+    const t: Track3D = buildTrack3D(points, event, showRunway ? RUNWAY_ENDS : []);
     setFactor(t.exaggeration);
     const scene = new Scene();
     const FOV = 32;
     const camera = new PerspectiveCamera(FOV, 1, 10, t.half * 40);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.maxPolarAngle = Math.PI * 0.495;
-    // Frame the track, its altitude axis and a nearby runway; refit only on the first real size.
-    const frame = frameTrack(t, RUNWAY_ENDS.map(([lon, lat]) => t.toXZ(lon, lat)));
+    // Frame the flagged window first; falls back to the whole track when no point is flagged.
+    const frame = frameWindow(t);
     let sized = false;
     function fitCamera(aspect: number) {
       camera.aspect = aspect;
@@ -156,10 +159,10 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
     own(grid.material as LineBasicMaterial);
     scene.add(grid);
 
-    // Runway on the grid.
+    // Runway on the grid, only when near the track.
     const rwyGeo = own(new BufferGeometry());
     const rwyPos: number[] = [];
-    for (const f of runway.features) {
+    for (const f of showRunway ? runway.features : []) {
       if (f.geometry.type !== "LineString") continue;
       const c = f.geometry.coordinates;
       for (let i = 0; i + 1 < c.length; i++) {
@@ -235,7 +238,7 @@ export function ThreeDView({ points, event, scrubTs, onOpenRecord }: Props) {
     addLabel(STR.threeLon, new Vector3(0, 0, t.half * 1.07), "axis");
     addLabel(STR.threeLat, new Vector3(t.half * 1.07, 0, 0), "axis");
     const rwy = runway.features[0];
-    if (rwy && rwy.geometry.type === "LineString") {
+    if (showRunway && rwy && rwy.geometry.type === "LineString") {
       const c = rwy.geometry.coordinates;
       const [x1, z1] = t.toXZ(c[0][0], c[0][1]);
       const [x2, z2] = t.toXZ(c[c.length - 1][0], c[c.length - 1][1]);

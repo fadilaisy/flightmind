@@ -104,3 +104,52 @@ def test_api_only_skips_the_web_ui_check(base, capsys):
 ])
 def test_bad_usage_exits_2(argv):
     assert smoke.main(argv) == 2
+
+
+def test_sample_passes_and_a_second_run_reuses_the_upload(base, capsys):
+    smoke.run_sample(base)
+    smoke.run_sample(base)
+    lines = capsys.readouterr().out.splitlines()
+    assert sum("/export (" in line for line in lines) == 2
+    assert any("/preview?stream=" in line for line in lines)
+    assert any("/api/events?recording=" in line for line in lines)
+
+
+def test_main_sample_with_api_only_returns_0(base, capsys):
+    assert smoke.main(["smoke.py", base, "--api-only", "--sample"]) == 0
+    assert "/export (" in capsys.readouterr().out
+
+
+def test_sample_fails_on_a_preview_that_is_not_200(base, monkeypatch):
+    real = smoke.fetch
+
+    def refuse(url, timeout=smoke.TIMEOUT):
+        if "/preview" in url:
+            raise smoke.Failure(url, "status 409 Conflict")
+        return real(url, timeout)
+
+    monkeypatch.setattr(smoke, "fetch", refuse)
+    with pytest.raises(smoke.Failure, match="409") as err:
+        smoke.run_sample(base)
+    assert "/preview" in err.value.url
+
+
+def test_sample_fails_without_events(base, monkeypatch):
+    real = smoke.fetch_json
+    monkeypatch.setattr(smoke, "fetch_json", lambda url: [] if "/api/events?recording=" in url else real(url))
+    with pytest.raises(smoke.Failure, match="at least 1 event"):
+        smoke.run_sample(base)
+
+
+def test_sample_fails_when_the_export_is_refused(base, monkeypatch):
+    real = smoke.fetch
+
+    def refuse(url, timeout=smoke.TIMEOUT):
+        if url.endswith("/export"):
+            raise smoke.Failure(url, "status 409 Conflict")
+        return real(url, timeout)
+
+    monkeypatch.setattr(smoke, "fetch", refuse)
+    with pytest.raises(smoke.Failure, match="409") as err:
+        smoke.run_sample(base)
+    assert err.value.url.endswith("/export")

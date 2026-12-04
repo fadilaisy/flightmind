@@ -2,7 +2,8 @@
 
 Flow: POST /api/recordings makes an `uploads` row and an empty file under
 FLIGHTMIND_UPLOAD_DIR. Parts arrive in order (PUT .../parts/{n}) and are appended. Complete
-checks size, first bytes and sha256 (the same file twice returns the first upload), then the
+checks size, first bytes and sha256 (the same file twice returns the first upload, and if that
+upload's file is missing or the wrong size, the new file replaces it), then the
 worker scans the file for streams (status scanning -> scanned). Process picks a CAT021
 stream (queued), and the worker runs the pipeline job:
 
@@ -11,7 +12,8 @@ stream (queued), and the worker runs the pipeline job:
 (SCRUM-63), which writes telemetry, events and recording_files with raw_refs '<id>:<n>'.
 on_progress(stage, done, total) moves the row through decoding, filtering, detecting and
 storing; the report it returns is saved and the row becomes ready, or failed with one
-sentence on any exception.
+sentence on any exception. The job runs in a child process (process_job.py): if the child is
+killed, for example out of memory, only that recording fails and the worker takes the next job.
 
 One worker thread handles one job at a time. It starts with the app (uvicorn, or serve.py,
 which passes the app its startup); if the database is not up yet it starts on the first upload
@@ -61,7 +63,7 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import cat021, clean, raw_file
+from . import cat021, clean, process_job, raw_file
 from .db import connect, dsn
 
 log = logging.getLogger("flightmind.uploads")
@@ -97,7 +99,8 @@ def part_size() -> int:
 # ---------- the pipeline job ----------
 
 Runner = Callable[..., dict]
-runner: Optional[Runner] = None  # tests set a stand-in; None means flightmind_pipeline.run_recording
+runner: Optional[Runner] = None  # tests set an in-process stand-in; None runs child_target in a child process
+child_target = "flightmind_pipeline:run_recording"  # `module:attr` the child process runs
 
 
 def _runner() -> Runner:
@@ -342,7 +345,12 @@ def _process(row: dict) -> None:
                 last.update(stage=stage, at=now)
                 _set(conn, recording_id, status=stage, records_done=done, records_total=total)
 
-            report = _runner()(row["path"], recording_id, dsn(), on_progress, row["recording_date"])
+            if runner is not None:  # tests: in this process
+                report = _runner()(row["path"], recording_id, dsn(), on_progress, row["recording_date"])
+            else:
+                report = process_job.run_in_child(
+                    child_target, row["path"], recording_id, dsn(), row["recording_date"], on_progress
+                )
             _set_ready(conn, recording_id, report)
     except Exception as exc:  # any failure is reported on the row, never raised
         log.exception("processing of %s failed", recording_id)
@@ -560,26 +568,58 @@ def complete_recording(recording_id: str, response: Response):
             if (fmt == "asterix_raw") != (row["format"] == "asterix_raw"):
                 raise HTTPException(status_code=415, detail=MISMATCH[fmt == "asterix_raw"])
             sha = _sha256(path)
-            earlier = conn.execute(
-                "SELECT id FROM uploads WHERE sha256 = %s AND status <> 'failed' AND id <> %s", (sha, recording_id)
-            ).fetchone()
+            earlier = _earlier_with_sha(conn, sha, recording_id)
             if earlier is None:
                 try:
                     with conn.transaction():  # savepoint: a concurrent complete of the same bytes may win
                         _set(conn, recording_id, sha256=sha, format=fmt, status="scanning")
                 except _unique_violation():
-                    earlier = conn.execute(
-                        "SELECT id FROM uploads WHERE sha256 = %s AND status <> 'failed' AND id <> %s", (sha, recording_id)
-                    ).fetchone()
+                    earlier = _earlier_with_sha(conn, sha, recording_id)
             if earlier is not None:
-                conn.execute("DELETE FROM uploads WHERE id = %s", (recording_id,))
-                clean.remove_files(str(path), recording_id)
+                if _file_ok(earlier):
+                    conn.execute("DELETE FROM uploads WHERE id = %s", (recording_id,))
+                    clean.remove_files(str(path), recording_id)
+                else:  # the earlier file is gone or cut short; the same bytes just arrived, so keep them
+                    _heal(conn, earlier, path)
+                    conn.execute("DELETE FROM uploads WHERE id = %s", (recording_id,))
                 response.status_code = 200
                 return _view_of(conn, earlier["id"])
             result = _view_of(conn, recording_id)
     wake()
     response.status_code = 202
     return result
+
+
+def _earlier_with_sha(conn, sha: str, recording_id: str) -> Optional[dict]:
+    return conn.execute(
+        "SELECT id, path, size_bytes, status FROM uploads WHERE sha256 = %s AND status <> 'failed' AND id <> %s",
+        (sha, recording_id),
+    ).fetchone()
+
+
+def _file_ok(earlier: dict) -> bool:
+    path = Path(earlier["path"])
+    return path.is_file() and path.stat().st_size == earlier["size_bytes"]
+
+
+def _heal(conn, earlier: dict, new_path: Path) -> None:
+    """Put the new upload's bytes where the earlier recording expects its file.
+
+    Moving the file keeps recording_files.uri (read by /api/raw) and the sidecar location valid.
+    If the move fails, the earlier row is pointed at the new file instead.
+    """
+    target = Path(earlier["path"])
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            target.unlink()
+        shutil.move(str(new_path), str(target))
+    except OSError:
+        log.exception("could not move the file to %s; using %s", target, new_path)
+        conn.execute("UPDATE uploads SET path = %s WHERE id = %s", (str(new_path), earlier["id"]))
+        conn.execute("UPDATE recording_files SET uri = %s WHERE id = %s", (str(new_path.resolve()), earlier["id"]))
+        return
+    log.warning("restored the missing file of recording %s from a new upload of the same bytes", earlier["id"])
 
 
 def _unique_violation():

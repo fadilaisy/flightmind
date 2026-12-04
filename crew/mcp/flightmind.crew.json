@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "flightmind": {
+      "command": "python",
+      "args": ["<ABSOLUTE_REPO_PATH>/services/intel/mcp_server/run.py"],
+      "env": { "FLIGHTMIND_API_BASE": "http://localhost:8000" }
+    }
+  }
+}

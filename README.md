@@ -6,6 +6,7 @@ unusual events, and AI summaries where every claim links to the raw CAT021 recor
 
 Built with [Kiro](https://kiro.dev) for Kiroween 2026 (Frankenstein category).
 See [KIRO.md](KIRO.md) for how we used it.
+Try the [Kiro Crew app](crew/README.md): a Stop hook and the FlightMind MCP server for Kiro Crew.
 
 ## Repo structure
 

@@ -3,6 +3,7 @@
     python infra/smoke.py https://flightmind.vercel.app
     python infra/smoke.py https://<name>.trycloudflare.com --upload
     python infra/smoke.py https://<backend>.up.railway.app --api-only --upload
+    python infra/smoke.py https://<backend>.up.railway.app --api-only --sample
 
 Prints "ok <url>" per passed check. On the first failure prints "FAIL <url>: <reason>"
 and exits 1. Exit 2 on bad usage, 0 when every check passes.
@@ -17,6 +18,11 @@ fixtures/adsb_sample_500.pcap in parts to the real API, processes its stream, wa
 (scripts/run-upload-demo.ps1); the public Vercel site runs the mock. Unless the server pins
 FLIGHTMIND_DEFAULT_RECORDING (-DefaultRecording), the upload becomes the recording everyone opens.
 
+--sample is the daily check until 29 Jan 2027, for the API alone (use it with --api-only). It does
+what the web app's "Try a sample recording" does: sends web/public/samples/flightmind-sample-cat021.pcap
+in parts, waits for it, previews its first supported stream, processes it if it is only scanned,
+and then requires 200 on /preview, at least one event in /api/events?recording=<id>, and 200 on
+/export. The same bytes always give the same recording, so it is safe to repeat.
 --upload-file <recording> does the same with a recording of your own (one hour to reach ready)
 and prints the upload time and the time to ready, for infra/README.md (SCRUM-65).
 """
@@ -34,6 +40,7 @@ LARGE_TIMEOUT = 3600
 PART_TIMEOUT = 600  # one 50 MB part on a slow uplink
 POLL_SECONDS = 2
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "adsb_sample_500.pcap"
+SAMPLE = Path(__file__).resolve().parents[1] / "web" / "public" / "samples" / "flightmind-sample-cat021.pcap"
 PROCESSING = ("queued", "decoding", "filtering", "detecting", "storing")
 
 
@@ -56,10 +63,10 @@ class SameHostRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(SameHostRedirect)
 
 
-def fetch(url: str):
+def fetch(url: str, timeout: float = TIMEOUT):
     """Return (content_type, body_bytes) for a 200 response, else raise Failure."""
     try:
-        with OPENER.open(urllib.request.Request(url), timeout=TIMEOUT) as r:
+        with OPENER.open(urllib.request.Request(url), timeout=timeout) as r:
             if r.status != 200:
                 raise Failure(url, f"status {r.status}, expected 200")
             return r.headers.get("Content-Type", ""), r.read()
@@ -123,7 +130,8 @@ def wait_for(base: str, rid: str, done: tuple, timeout: float = UPLOAD_TIMEOUT) 
         time.sleep(POLL_SECONDS)
 
 
-def run_upload(base: str, path: Path = FIXTURE, timeout: float = UPLOAD_TIMEOUT) -> None:
+def upload_parts(base: str, path: Path):
+    """Create, send in parts and complete an upload. Return (id, recording, duplicate, started)."""
     size = path.stat().st_size
     url = base + "/api/recordings"
     started = time.monotonic()
@@ -144,7 +152,13 @@ def run_upload(base: str, path: Path = FIXTURE, timeout: float = UPLOAD_TIMEOUT)
     if duplicate:
         rid = rec["id"]
     print(f"ok {url}/{rid}/complete ({rec['status']})")
+    return rid, rec, duplicate, started
 
+
+def run_upload(base: str, path: Path = FIXTURE, timeout: float = UPLOAD_TIMEOUT) -> None:
+    size = path.stat().st_size
+    url = base + "/api/recordings"
+    rid, rec, duplicate, started = upload_parts(base, path)
     uploaded = time.monotonic()
 
     rec = wait_for(base, rid, ("scanned", "ready") + PROCESSING, timeout)
@@ -168,6 +182,36 @@ def run_upload(base: str, path: Path = FIXTURE, timeout: float = UPLOAD_TIMEOUT)
     if not isinstance(events, list):
         raise Failure(events_url, "expected a list of events")
     print(f"ok {events_url} ({len(events)} events)")
+
+
+def run_sample(base: str, timeout: float = UPLOAD_TIMEOUT) -> None:
+    """The call sequence of the web app's "Try a sample recording", then the reads a judge makes."""
+    base = base.rstrip("/")
+    url = base + "/api/recordings"
+    rid, rec, _, _ = upload_parts(base, SAMPLE)
+    rec = wait_for(base, rid, ("scanned", "ready") + PROCESSING, timeout)
+    streams = [s for s in rec.get("streams") or [] if s.get("supported")]
+    if not streams:
+        raise Failure(f"{url}/{rid}", f"no supported stream in {SAMPLE.name}")
+    stream = next((s for s in streams if s["id"] == "s1"), streams[0])["id"]
+    if rec["status"] == "scanned":  # a new upload: preview, then process, like the web app
+        fetch_json(f"{url}/{rid}/preview?stream={urllib.parse.quote(stream)}&limit=8")
+        send("POST", f"{url}/{rid}/process", {"stream_id": stream}, expect=(202,))
+    wait_for(base, rid, ("ready",), timeout)
+    print(f"ok {url}/{rid} (ready)")
+    preview_url = f"{url}/{rid}/preview?stream={urllib.parse.quote(stream)}"
+    fetch(preview_url)
+    print(f"ok {preview_url}")
+    events_url = f"{base}/api/events?recording={urllib.parse.quote(rid)}"
+    events = fetch_json(events_url)
+    if not isinstance(events, list) or not events:
+        raise Failure(events_url, "expected at least 1 event for the sample recording")
+    print(f"ok {events_url} ({len(events)} events)")
+    export_url = f"{url}/{rid}/export"
+    _, body = fetch(export_url, timeout=60)
+    if not body.startswith(b"PK"):
+        raise Failure(export_url, "export is not a zip file")
+    print(f"ok {export_url} ({len(body)} bytes)")
 
 
 def run(base: str, allow_no_events: bool = False, api_only: bool = False) -> None:
@@ -217,7 +261,7 @@ def run(base: str, allow_no_events: bool = False, api_only: bool = False) -> Non
     print(f"ok {url}")
 
 
-USAGE = "usage: python infra/smoke.py <base-url> [--api-only] [--upload] [--upload-file <recording>]"
+USAGE = "usage: python infra/smoke.py <base-url> [--api-only] [--upload] [--sample] [--upload-file <recording>]"
 
 
 def main(argv: list) -> int:
@@ -232,6 +276,9 @@ def main(argv: list) -> int:
             return 2
         files.append(Path(args[i + 1]))
         del args[i:i + 2]
+    sample = "--sample" in args
+    if sample:
+        args.remove("--sample")
     if "--upload" in args:
         upload = True
         args.remove("--upload")
@@ -242,9 +289,11 @@ def main(argv: list) -> int:
     try:
         # Before the uploads, while the default is still the recording with events, so the
         # event, raw and track checks run. An empty database has none: skip them then.
-        run(base, allow_no_events=upload or bool(files), api_only=api_only)
+        run(base, allow_no_events=upload or sample or bool(files), api_only=api_only)
         if upload:
             run_upload(base)
+        if sample:
+            run_sample(base)
         for path in files:  # a big recording: an hour for upload and processing each
             run_upload(base, path, timeout=LARGE_TIMEOUT)
     except Failure as f:

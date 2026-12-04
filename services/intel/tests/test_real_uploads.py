@@ -448,3 +448,122 @@ def test_preview_before_processing_shows_the_values_stored_after(env):
                 assert abs(value - new[key]) <= 1e-3, (ref, key, value, new[key])
             else:
                 assert value == new[key], (ref, key, value, new[key])
+
+
+def _stored_path(env, rid) -> Path:
+    import psycopg
+    with psycopg.connect(env["dsn"]) as conn:
+        return Path(conn.execute("SELECT path FROM uploads WHERE id = %s", (rid,)).fetchone()[0])
+
+
+def _gone(env, rid):
+    path = _stored_path(env, rid)
+    path.unlink()
+    (env["dir"] / f"{rid}.clean.json").unlink(missing_ok=True)
+    assert env["client"].get(f"/api/recordings/{rid}/export").status_code == 409  # the broken state the fix repairs
+    return path
+
+
+def _heal_and_check(env, content, damage):
+    client = env["client"]
+    rid = to_ready(env, content)
+    before = get(client, rid)
+    path = damage(env, rid)
+    second, r = upload(client, content)
+    assert r.status_code == 200
+    check(r.json(), "/api/recordings/{id}/complete", "post", "200")
+    assert r.json()["id"] == rid
+    after = get(client, rid)
+    assert after["status"] == "ready" and after["event_count"] == before["event_count"]
+    assert path.read_bytes() == content
+    assert client.get(f"/api/recordings/{second}").status_code == 404
+    assert not any(p.name.startswith(second) for p in env["dir"].iterdir())
+    for tail in ("/preview?stream=s1", "/recipe", "/quarantine", "/export"):
+        r = client.get(f"/api/recordings/{rid}{tail}")
+        assert r.status_code == 200, (tail, r.text)
+        if tail != "/export":
+            check(r.json(), "/api/recordings/{id}" + tail.split("?")[0])
+    assert client.get(f"/api/raw/{rid}:1").status_code == 200
+
+
+def test_missing_file_is_healed_by_the_same_bytes(env):
+    _heal_and_check(env, drop_first(20), _gone)
+
+
+def test_truncated_file_is_healed_by_the_same_bytes(env):
+    def truncate(env, rid):
+        path = _stored_path(env, rid)
+        path.write_bytes(path.read_bytes()[:1000])
+        return path
+
+    _heal_and_check(env, drop_first(21), truncate)
+
+
+def test_present_file_is_left_alone(env):
+    client = env["client"]
+    content = drop_first(22)
+    rid = to_ready(env, content)
+    path = _stored_path(env, rid)
+    stat = path.stat()
+    second, r = upload(client, content)
+    assert r.status_code == 200 and r.json()["id"] == rid
+    assert path.read_bytes() == content and path.stat().st_mtime_ns == stat.st_mtime_ns
+    assert client.get(f"/api/recordings/{second}").status_code == 404
+    assert not any(p.name.startswith(second) for p in env["dir"].iterdir())
+
+
+def test_scanned_recording_stays_scanned_when_its_file_is_healed(env):
+    client = env["client"]
+    content = drop_first(23)
+    rid = to_scanned(env, content)
+    _gone(env, rid)
+    _, r = upload(client, content)
+    assert r.status_code == 200 and r.json()["id"] == rid
+    assert get(client, rid)["status"] == "scanned"
+    assert client.get(f"/api/recordings/{rid}/preview", params={"stream": "s1"}).status_code == 200
+
+
+def _start_job(env, content):
+    rid = to_scanned(env, content)
+    assert env["client"].post(f"/api/recordings/{rid}/process", json={"stream_id": "s1"}).status_code == 202
+    return rid
+
+
+def test_child_dying_fails_only_that_recording(env, monkeypatch):
+    from real_api.process_job import OOM_ERROR
+    client, uploads = env["client"], env["uploads"]
+    monkeypatch.setattr(uploads, "runner", None)  # None: the job runs in a child process
+    monkeypatch.setattr(uploads, "child_target", "child_runners:die_137")
+    first = _start_job(env, drop_first(24))
+    uploads.run_pending_once()
+    rec = get(client, first)
+    assert rec["status"] == "failed" and rec["error"] == OOM_ERROR
+    assert client.get("/api/recordings").status_code == 200
+    monkeypatch.setattr(uploads, "child_target", "child_runners:ok")
+    second = _start_job(env, drop_first(25))
+    uploads.run_pending_once()
+    assert get(client, second)["status"] == "ready"
+    assert get(client, first)["status"] == "failed"
+
+
+def test_worker_thread_survives_a_dying_child(env, monkeypatch):
+    from real_api.process_job import OOM_ERROR
+    client, uploads = env["client"], env["uploads"]
+    monkeypatch.setattr(uploads, "runner", None)
+    monkeypatch.setattr(uploads, "child_target", "child_runners:kill_9" if hasattr(__import__("signal"), "SIGKILL") else "child_runners:die_137")
+    monkeypatch.setenv("FLIGHTMIND_UPLOAD_WORKER", "on")
+    try:
+        first = _start_job(env, drop_first(26))
+        uploads.ensure_worker()
+        deadline = time.time() + 60
+        while time.time() < deadline and get(client, first)["status"] not in ("ready", "failed"):
+            time.sleep(0.2)
+        assert get(client, first)["error"] == OOM_ERROR
+        monkeypatch.setattr(uploads, "child_target", "child_runners:ok")
+        second = _start_job(env, drop_first(27))
+        uploads.wake()
+        while time.time() < deadline and get(client, second)["status"] not in ("ready", "failed"):
+            time.sleep(0.2)
+        assert get(client, second)["status"] == "ready"
+    finally:
+        uploads.stop_worker()

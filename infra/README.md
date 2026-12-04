@@ -201,11 +201,49 @@ There is no `railway.json` or `railway.toml`; these are set in the Railway dashb
    backend, so the decoder and the pipeline work there.
 3. Re-upload the demo recording from the Vercel site (the smoke upload is only the 500-record
    fixture). Then set `FLIGHTMIND_DEFAULT_RECORDING` to its id if the demo should open it.
+4. Run the sample check below (`--sample`), which is what a judge's first click does.
 
 Checked on 2026-11-30 on Zahran's PC against the local image (not on Railway): image 284 MB,
 user 10001, decoder 2.8.10; `smoke.py --api-only --upload` passed and the fixture reached `ready`
 2.1 s after the upload; after `docker restart` the upload was still `ready` and its file was still
 under `/data/uploads` on the named volume.
+
+### Daily check until 29 Jan 2027
+
+```
+python infra/smoke.py https://<backend>.up.railway.app --api-only --sample
+```
+
+It does what "Try a sample recording" does: uploads `web/public/samples/flightmind-sample-cat021.pcap`
+in parts, waits for it, processes it if it is new, then requires:
+
+1. `GET /api/meta` answers with mode `replay`, and the default-recording read checks pass.
+2. The upload completes (200 when the server already has these bytes, 202 when new).
+3. The recording reaches `ready`.
+4. `GET /api/recordings/{id}/preview?stream=s1` (or the first supported stream) answers 200.
+5. `GET /api/events?recording={id}` lists at least 1 event.
+6. `GET /api/recordings/{id}/export` answers 200 with a zip.
+
+It is safe to repeat: the same bytes give the same recording. If that recording's file was lost
+(for example it was uploaded before the volume existed), `/complete` puts the new file in its place and
+keeps the recording id, its events and its raw_refs. On a failure it prints `FAIL <url>: <reason>`
+and exits 1; a 409 on `/preview` or `/export` means the stored file is missing, a `failed`
+recording with "ran out of memory" means the server needs more memory or a smaller recording.
+
+### Local check with the real API
+
+`infra/docker-compose.yml` starts only the database, so the API runs as a separate container
+(not run on the machine that wrote this section; no Docker there):
+
+```
+docker compose -f infra/docker-compose.yml up -d
+docker build -f services/intel/Dockerfile -t flightmind-api .
+docker run -d --name fm-api --network flightmind_default -p 8000:8000 -v flightmind_data:/data \
+  -e FLIGHTMIND_DSN=postgresql://flightmind:flightmind@<db-service-name>:5432/flightmind flightmind-api
+python infra/smoke.py http://127.0.0.1:8000 --api-only --sample
+docker exec fm-api sh -c 'rm -f /data/uploads/*'
+python infra/smoke.py http://127.0.0.1:8000 --api-only --sample   # heals the recording; same id
+```
 
 ## Run the full app with upload (SCRUM-65)
 

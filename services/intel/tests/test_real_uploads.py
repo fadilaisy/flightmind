@@ -460,6 +460,7 @@ def _gone(env, rid):
     path = _stored_path(env, rid)
     path.unlink()
     (env["dir"] / f"{rid}.clean.json").unlink(missing_ok=True)
+    assert env["client"].get(f"/api/recordings/{rid}/export").status_code == 409  # the broken state the fix repairs
     return path
 
 
@@ -468,7 +469,6 @@ def _heal_and_check(env, content, damage):
     rid = to_ready(env, content)
     before = get(client, rid)
     path = damage(env, rid)
-    assert client.get(f"/api/recordings/{rid}/export").status_code == 409  # the broken state the fix repairs
     second, r = upload(client, content)
     assert r.status_code == 200
     check(r.json(), "/api/recordings/{id}/complete", "post", "200")
